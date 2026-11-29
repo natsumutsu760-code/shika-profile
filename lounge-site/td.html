@@ -249,15 +249,23 @@
   .bt .side { position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto auto; align-content:end; align-items:end; justify-items:center; gap:6px 4px; min-width:0; }
   .bt .field.one .side { grid-template-rows:auto; }
   .fighter { position:relative; display:grid; justify-items:center; align-content:end; gap:3px; max-width:100%; min-width:0; transition:transform .25s ease;
-    --sz:clamp(40px, min(50cqh - 84px, 25cqw - 14px), 150px); }
-  .fighter.boss { --sz:clamp(48px, min(50cqh - 52px, 25cqw - 4px), 180px); }
-  .field.one .fighter { --sz:clamp(48px, min(100cqh - 84px, 25cqw - 14px), 190px); }
-  .field.one .fighter.solo { --sz:clamp(48px, min(100cqh - 84px, 50cqw - 20px), 190px); }
-  .field.one .fighter.boss { --sz:clamp(56px, min(100cqh - 56px, 25cqw - 4px), 230px); }
+    --sz:clamp(40px, min(50cqh - 105px, 25cqw - 14px), 150px); }
+  .fighter.boss { --sz:clamp(48px, min(50cqh - 73px, 25cqw - 4px), 180px); }
+  .field.one .fighter { --sz:clamp(48px, min(100cqh - 105px, 25cqw - 14px), 190px); }
+  .field.one .fighter.solo { --sz:clamp(48px, min(100cqh - 105px, 50cqw - 20px), 190px); }
+  .field.one .fighter.boss { --sz:clamp(56px, min(100cqh - 77px, 25cqw - 4px), 230px); }
   .fighter img { width:var(--sz); height:var(--sz); image-rendering:pixelated; transition:filter .3s, opacity .3s; }
   .fighter .nm { max-width:100%; overflow:hidden; text-overflow:ellipsis; font:900 12px/1.2 var(--jp); white-space:nowrap; text-shadow:0 1px 2px #000; }
   .fighter .hp { width:min(84px, 100%); height:8px; border-radius:4px; background:rgba(255,255,255,.18); overflow:hidden; }
   .fighter .hp i { display:block; height:100%; background:#22CC88; transition:width .45s ease; }
+  /* バフ・デバフと カウントの 札（M-062。闘技場の 札と 同じ 色：バフ 緑・構え 紫・バリア 金・デバフ 赤〈状態ごとの 色〉・カウントは 白地に 紫の 点線）。1 行・入りきらない 効果は「+N」 */
+  .fighter .fx { display:flex; flex-wrap:nowrap; gap:3px; justify-content:center; width:100%; max-width:100%; min-height:18px; overflow:hidden; }
+  .fighter .fx i { flex:none; padding:2px 5px; border-radius:6px; font:800 12px/1.1 var(--jp); font-style:normal; white-space:nowrap; color:#1B2340; background:#fff; }
+  .fighter .fx i u { text-decoration:none; margin-left:2px; font:600 12px/1 var(--num); }
+  .fighter .fx i.bf { background:#B8F5D8; } .fighter .fx i.bf.st { background:#E3D4FF; } .fighter .fx i.bf.gold { background:#FFE45C; }
+  .fighter .fx i.db { background:#FFC9C2; } .fighter .fx i.db.y { background:#FFE45C; } .fighter .fx i.db.p { background:#D9C2FF; } .fighter .fx i.db.b { background:#BFE3FF; } .fighter .fx i.db.g { background:#D8F0A0; } .fighter .fx i.db.r { background:#FFB3A0; } .fighter .fx i.db.w { background:#E4E6EE; }
+  .fighter .fx i.ct { background:#fff; outline:1.5px dashed #8E6CFF; outline-offset:-2px; } .fighter .fx i.more { background:#E4E6EE; }
+  @media (min-height:600px) { .fighter .fx { flex-wrap:wrap; max-height:39px; row-gap:3px; } }   /* 縦に 余裕が あれば 2 行まで（スマホの 縦） */
   .fighter .tg { display:flex; gap:3px; flex-wrap:wrap; justify-content:center; max-width:100%; }
   .fighter .tg em { padding:3px 7px; border-radius:999px; background:rgba(255,255,255,.14); font:700 12px/1 var(--jp); font-style:normal; white-space:nowrap; }
   .fighter .tg em.ch { background:#FFB547; color:#1B2340; }
@@ -365,7 +373,8 @@ import { MAT_NAME } from "./materials.js";   // モジュールを 作る 素材
 import { speciesOf, RANKS, famOf } from "./fusion.js";   // スカウトの 値段（ランク）。見本の とき だけ 使う（つなぐ ときは 門番の td.res の scout）
 import { tdInit, tdOrder, tdTurn, tdAuto, distOf } from "./td-battle.js";
 import { defMap, defSetup, defInit, resSnap } from "./td-def.js";   // 防衛の 準備（門番と 同じ 式。門番は 指示の 記録で 回し直して 勝ち負けを 決める。2026-11-21 カード「門番でもう一度回す」）
-import { EFFECTS } from "./effects.js";   // モジュールの 効果の 名前（M-047）
+import { EFFECTS } from "./effects.js";   // モジュールの 効果の 名前（M-047）・防衛の 戦いの バフ・デバフの 札（M-062）
+import { COUNTS, countLabel } from "./main-trees.js";   // カウント（帯電・コイン など）の 名前（M-062）
 import { planOf, stateAt as lifeState, dayEvents, jstMin, sh, treeOfRes } from "./td-life.js";   // 住人の 暮らし（門番と 同じ 式。M-050）   // 防衛の 計算（システム担当。門番と 同じ 決まり）
 import { foeOf, tamedOf } from "./dungeon-sim.js";
 import { ENEMY_TREES } from "./enemy-trees.js";   // 集合住宅の 数の 表（鹿さんの カードで 決まった 家賃。docs/mono-link-td-numbers.md）
@@ -958,13 +967,14 @@ function liveTurn() {
   clearTimeout(LD.autoT); LD.tT = performance.now();
   if (S.auto) { tdAuto(LD.st); LD.turns.push("a"); }   // 自動：型ごとの 得意な 動き（システム担当）。記録は「a」
   else { const rec = []; for (const [who, c] of Object.entries(S.cmd)) { const key = who.slice(2); if (LD.st.units[key]) { const o = liveOrder(c, key); tdOrder(LD.st, key, o); rec.push([key, o]); } } LD.turns.push(rec); }   // マニュアル：出した 指示を その 順で 記録
+  LD.pre = Object.fromEntries(Object.entries(LD.st.units).map(([k, U]) => [k, { fx: U.fx || {}, cnt: U.cnt || {} }])); LD.newIn = new Set();   // 札の はじめ（M-062）
   const ev = tdTurn(LD.st); S.turn++;
   const tags = {};
   for (const e of ev) {
-    if (e.t === "start") { if (e.res !== "pet") LD.fought.add(e.res); (tags[e.b] ||= {})[e.res] = e.charge ? ["チャージ"] : [];
+    if (e.t === "start") { LD.newIn.add(e.res).add(e.foe); if (e.res !== "pet") LD.fought.add(e.res); (tags[e.b] ||= {})[e.res] = e.charge ? ["チャージ"] : [];
       logA(e.res === "pet" ? "ラウンジで 最後の 戦い" : `${unitName(e.res)} と ${unitName(e.foe)} の 戦い`);
       if (S.auto && e.res === "pet") { const c = cpos(LD.st.units[e.foe]?.cell); if (c) S.floor = c.f; } }   // 自動：最後の 戦いの 階へ
-    if (e.t === "join") { if (e.uid !== "pet" && !e.uid.startsWith("f")) LD.fought.add(e.uid); (tags[e.b] ||= {})[e.uid] = e.charge ? ["加勢", "チャージ"] : ["加勢"]; }
+    if (e.t === "join") { LD.newIn.add(e.uid); if (e.uid !== "pet" && !e.uid.startsWith("f")) LD.fought.add(e.uid); (tags[e.b] ||= {})[e.uid] = e.charge ? ["加勢", "チャージ"] : ["加勢"]; }
     if (e.t === "retreat") { const w = "r:" + e.uid;
       if (S.auto) { logA(e.ok ? `${unitName(e.uid)} が 部屋へ 退避した` : `${unitName(e.uid)} は 逃げられなかった`); if (e.ok) S.rest.add(w); }
       else { toast(e.ok ? "部屋へ 退避した（この 防衛は 休み）" : "逃げられなかった（待機に もどす）"); if (e.ok) { S.rest.add(w); delete S.cmd[w]; } else S.cmd[w] = "待機"; } }
@@ -984,11 +994,12 @@ function afterLiveTurn() { if (!LD) return; if (LD.st.over) { clearTimeout(LD.au
 function roundView(e, tg) {   // td-battle の 1 手 → 戦いの 画面（いまの 見せ方の まま）
   const nR = e.res.length, F = e.fighters, uv = (uid, k, side) => {
     const U = LD.st.units[uid], before = LD.hp[uid] ?? F[k].maxHp, after = e.now[k].hp; LD.hp[uid] = after;
-    if (uid === "pet") return { id: "pet_shika", img: "./img/brief-pet-shika.webp", name: "MONO ペット", hp: before, max: F[k].maxHp, pet: true, tg: ["最後の 戦い"] };
+    const P = (LD.pre && LD.pre[uid]) || {}, fc = { fx0: Object.entries(P.fx || {}).map(([id, x]) => ({ id, amt: typeof x.amt === "number" ? x.amt : null, turns: x.turns ?? null })), cnt0: LD.newIn.has(uid) ? {} : P.cnt || {}, fx1: e.now[k].fx || [], cnt1: e.now[k].cnt || {} };   // バフ・デバフと カウント（M-062）：はじめは この 手の 前・終わりは この 手の あと（カウントは 戦いに 入ると 0 から）
+    if (uid === "pet") return { id: "pet_shika", img: "./img/brief-pet-shika.webp", name: "MONO ペット", hp: before, max: F[k].maxHp, pet: true, tg: ["最後の 戦い"], ...fc };
     if (side === "r" && LD.help[uid]) return { id: LD.help[uid].id, name: esc(F[k].name),   // 手伝いの 子の 名前は ほかの 人が 付けた もの（戦いの 画面は innerHTML なので 置きかえる）
- hp: before, max: F[k].maxHp, tg: ["手伝い", ...(tg[uid] || [])] };
-    if (side === "r") { const R = RES["r:" + uid]; return { id: R ? R.id : "e_watch", name: F[k].name, hp: before, max: F[k].maxHp, tg: tg[uid] || [] }; }
-    return { id: LD.ids[uid].id, name: F[k].name, hp: before, max: F[k].maxHp, boss: /boss/.test(LD.ids[uid].id), tg: [] };
+ hp: before, max: F[k].maxHp, tg: ["手伝い", ...(tg[uid] || [])], ...fc };
+    if (side === "r") { const R = RES["r:" + uid]; return { id: R ? R.id : "e_watch", name: F[k].name, hp: before, max: F[k].maxHp, tg: tg[uid] || [], ...fc }; }
+    return { id: LD.ids[uid].id, name: F[k].name, hp: before, max: F[k].maxHp, boss: /boss/.test(LD.ids[uid].id), tg: [], ...fc };
   };
   const res = e.res.map((u, k) => uv(u, k, "r")), foes = e.foe.map((u, k) => uv(u, nR + k, "f"));
   const key = (k) => (k < nR ? "r" + k : "f" + (k - nR)), steps = [];
@@ -1861,11 +1872,34 @@ const SLOT = [[1, 2], [2, 1], [2, 2], [1, 1]], SLOT1 = [[1, 1], [2, 1]];   // SL
 let BQ = [], BI = 0, btTimer = null, btStep = 0;
 let btDone = null;   // 戦いの 画面を 閉じた あとの つづき（最後の 戦い → 負けの 画面）
 function showBattles(list, done) { BQ = list.map((b) => JSON.parse(JSON.stringify(b))); BI = 0; btDone = done || null; hidePop(); openBattle(); }
+// バフ・デバフと カウントの 札（M-062。闘技場の battle-view.js の fxChips・cntChips と 同じ 並び：デバフ → バフ → カウント）
+const FX_CLS = { paralysis: "y", stun: "y", poison: "p", venom: "p", sickness: "p", rot: "p", frostbite: "b", freeze: "b", sleep: "b", blind: "g", burn: "r", scald: "r", silence: "w", confusion: "w", daze: "w", fatigue: "w", curse: "p" };
+function fxChipsTD(fx, cnt) {
+  const L = (fx || []).filter((z) => z && EFFECTS[z.id] && z.id !== "shield" && z.id !== "overheal"), all = [...L.filter((z) => !EFFECTS[z.id].buff), ...L.filter((z) => EFFECTS[z.id].buff)];
+  const name = (id) => { const m = id.match(/^(up|down)_(\w+)$/); return m ? m[2].toUpperCase() + (m[1] === "up" ? "▲" : "▼") : EFFECTS[id].label; };
+  const num = (z) => { const E = EFFECTS[z.id]; return E.dur === "turn" && z.turns != null ? `<u>${z.turns}T</u>` : E.dur === "stack" && z.amt != null ? `<u>${Math.round(z.amt)}</u>` : ""; };
+  const cls = (z) => { const E = EFFECTS[z.id]; return !E.buff ? `db ${FX_CLS[z.id] || ""}` : z.id === "barrier" ? "bf gold" : E.stance ? "bf st" : "bf"; };
+  return all.map((z) => `<i class="${cls(z)}">${name(z.id)}${num(z)}</i>`).join("") + Object.entries(cnt || {}).filter(([k, v]) => v > 0 && COUNTS[k]).map(([k, v]) => `<i class="ct">${countLabel(k)}<u>${v}</u></i>`).join("");
+}
+function fitFx(row) {   // 1 行に 入りきらない ときは うしろの 効果から「+N」に まとめる（カウントは のこす）
+  if (!row) return; let n = 0, more = null;
+  const fx = () => [...row.querySelectorAll("i:not(.ct):not(.more)")];
+  while (row.scrollWidth > row.clientWidth + 1 || row.scrollHeight > row.clientHeight + 1) {
+    const L = fx(), last = L[L.length - 1] || [...row.querySelectorAll("i.ct")].pop(); if (!last) break;
+    last.remove(); n++;
+    if (!more) { more = document.createElement("i"); more.className = "more"; const f = fx(); (f.length ? f[f.length - 1] : null)?.after(more) || row.prepend(more); }
+    more.textContent = "+" + n;
+  }
+}
+function setFx(B, after) {   // 戦いの 画面の 札：はじめは 前の 手の 終わり・1 手を 見せ終えたら この 手の 終わり
+  B.res.forEach((u, i) => { const el = $("ft-r" + i)?.querySelector(".fx"); if (el) { el.innerHTML = fxChipsTD(after ? u.fx1 : u.fx0, after ? u.cnt1 : u.cnt0); fitFx(el); } });
+  B.foes.forEach((u, i) => { const el = $("ft-f" + i)?.querySelector(".fx"); if (el) { el.innerHTML = fxChipsTD(after ? u.fx1 : u.fx0, after ? u.cnt1 : u.cnt0); fitFx(el); } });
+}
 function fighterHTML(u, side, i, one, solo) {
   const [c, r] = (one ? SLOT1 : SLOT)[i], col = side === "l" ? 3 - c : c, area = solo ? "1 / 1 / 2 / 3" : `${r} / ${col}`;   // 片側 1 体なら 2 列ぶん 使って 大きく
   return `<div class="fighter ${side}${u.boss ? " boss" : ""}${solo ? " solo" : ""}" id="ft-${side === "l" ? "r" : "f"}${i}" style="grid-area:${area}">
     <div class="tg">${u.tg.map((t) => `<em class="${t === "チャージ" ? "ch" : ""}">${t}</em>`).join("")}</div>
-    <span class="nm">${u.name}</span><div class="hp"><i style="width:${Math.round((u.hp / u.max) * 100)}%"></i></div>
+    <span class="nm">${u.name}</span><div class="hp"><i style="width:${Math.round((u.hp / u.max) * 100)}%"></i></div><div class="fx">${fxChipsTD(u.fx0, u.cnt0)}</div>
     <img src="${u.img || spriteURL(u.id)}" alt=""></div>`;
 }
 function openBattle() {
@@ -1876,12 +1910,12 @@ function openBattle() {
       <span class="tile" style="top:72%"></span><span class="tile" style="top:86%"></span>
       <div class="side">${B.res.map((u, i) => fighterHTML(u, "l", i, one, B.res.length === 1)).join("")}</div><div class="side">${B.foes.map((u, i) => fighterHTML(u, "r", i, one, B.foes.length === 1)).join("")}</div></div>
     <div class="bf"><p id="btlog"><span>ターン ${S.turn}</span></p><button data-bt>${BI + 1 < BQ.length ? "次の 戦い" : btDone ? "結果を 見る" : "建物へ もどる"}</button></div>`;
-  el.hidden = false; document.body.classList.add("td-bt");
+  el.hidden = false; document.body.classList.add("td-bt"); setFx(B, false);
   btTimer = setTimeout(playStep, 650);
 }
 const unit = (B, k) => (k[0] === "r" ? B.res : B.foes)[+k.slice(1)];
 function playStep(instant) {
-  const B = BQ[BI]; if (btStep >= B.steps.length) return;
+  const B = BQ[BI]; if (btStep >= B.steps.length) { if (!B.fxDone) { B.fxDone = true; setFx(B, true); } return; }
   const [a, tg, sk, dmg] = B.steps[btStep++], A = unit(B, a), T = unit(B, tg), aEl = $("ft-" + a), tEl = $("ft-" + tg);
   T.hp = Math.max(0, T.hp - dmg);
   if (!instant) { aEl.classList.add("act"); setTimeout(() => aEl.classList.remove("act"), 420); }
@@ -1893,6 +1927,7 @@ function playStep(instant) {
   if (tag) { aEl.querySelector(".tg em.ch")?.remove(); }
   $("btlog").innerHTML = `<b>${A.name}</b><span>${sk}${tag ? "（チャージ）" : ""}</span><span>→</span><b>${T.name}</b><em>${dmg}</em>${down ? `<span>${dw}</span>` : ""}`;
 
+  if (btStep >= B.steps.length) { B.fxDone = true; setFx(B, true); }   // この 手の 終わりの バフ・デバフと カウント
   if (!instant && btStep < B.steps.length) btTimer = setTimeout(() => playStep(), 1100);
 }
 $("bt").addEventListener("click", (e) => {
