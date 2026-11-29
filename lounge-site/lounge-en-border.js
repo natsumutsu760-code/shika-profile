@@ -4,7 +4,7 @@ export const WORDS = {
   "引越し": "Move", "広さ": "Size", "種類": "Type", "いまの 部屋": "Current room", "屋上": "Rooftop", "和室": "Japanese room", "前線基地": "Forward base",   // 引越し（2026-11-27）
   "ボーダーゾーンが 開いて から": "Once the Border Zone opens", "その 依頼は ない（日が かわった かも）": "That request is gone (the day may have changed)", "もう 納めた": "Already delivered", "サンプルを えらんで": "Choose samples", "鑑定して から（★を 決めた 依頼）": "Appraise first (this request asks for a set ★)", "依頼に 合わない サンプル": "Those samples don't match the request",   // サンプルの 依頼の 断り（lounge-bzreq.js）
   "引っ越せませんでした": "Couldn't move", "リサイクルできませんでした": "Couldn't recycle", "納められませんでした": "Couldn't deliver", "交換できませんでした": "Couldn't exchange", "作る モジュールを えらんで": "Choose a module to craft",   // 確かめ役の 指摘（2026-11-28）
-  "部屋を えらんで": "Choose a room", "もう 1 回 押すと 買って 引っ越す": "Press again to buy and move", "この 部屋に 切りかえる（ただ）": "Switch to this room (free)", "買って ある 部屋：ただで 切りかえ・入りきらない 家具は しまう": "You own this room: switch for free. Furniture that doesn't fit is stored", "買うと いつでも ただで 切りかえ できる・入りきらない 家具は しまう": "Once bought, you can switch to it anytime for free. Furniture that doesn't fit is stored",   // 引越しは スキンと 同じ（2026-11-27）
+  "部屋を えらんで": "Choose a room", "もう 1 回 押すと 買って 引っ越す": "Press again to buy and move", "この 部屋に 切りかえる（ただ）": "Switch to this room (free)", "持って いる": "Owned", "使って いる": "In use", "はじめの 部屋": "Starter room", "・買うと いつでも ただで 切りかえ": " · once bought, switch anytime for free",   // 引越しは スキンと 同じ（2026-11-27）・ラインナップ（2026-11-29）
   "緑の 廃墟": "Overgrown ruin", "夜景の 高層": "High-rise night view", "海の 見える 部屋": "Ocean-view room", "VIP ラウンジ": "VIP lounge",   // 高い ティアの 部屋（2026-11-27）
   "コンクリートと つる・手前と 右に 草地": "Concrete and vines · grass in front and to the right", "ガラスの かべと 夜の 街・ロフト": "Glass walls and the city at night · loft", "ガラスの かべと 海・テラス": "Glass walls and the ocean · terrace", "水の 帯と 泡の 柱・プール・通路": "Water band and bubble pillars · pool · walkway",
   "いまの 部屋の まま": "Keep the current look", "空と フェンス": "Sky and fence", "コンテナと 鉄骨": "Containers and steel", "畳と 障子": "Tatami and shoji", "土のう・有刺線・地図": "Sandbags · barbed wire · map",
@@ -96,14 +96,17 @@ export const RULES = [
   [/^(\d+)×(\d+) マスの 部屋。ペットを 押すと なでる$/, (m) => `${/^(8\d*|(11|18)(\d{3})*)$/.test(m[1]) ? "An" : "A"} ${m[1]}×${m[2]} room. Tap your pet to pet it`],
   [/^力つきた：(運び屋が 送った 物 だけ 残った|集めた 物は 失った|集めた 物を 失った)（装備 (\d+) こ も）$/, (m, p) => `${p("力つきた：" + m[1]) || "Wiped out"} (and ${m[2]} gear)`],
   [/^モジュール「(.+)」★(\d+) を 作った（([\d,]+) cr）$/, (m, p) => `Crafted the module "${p(m[1]) || m[1]}" ★${m[2]} (${m[3]} cr)`],
-  [/^(\d+)×(\d+)・持って いる$/, (m) => `${m[1]}×${m[2]} · Owned`],
-  [/^(\d+)×(\d+)・アメジスト ([\d,]+)$/, (m) => `${m[1]}×${m[2]} · ${m[3]} amethyst`],
+  // 部屋の ラインナップ（2026-11-29）
+  [/^ランク (\d+)$/, (m) => `Rank ${m[1]}`],
+  [/^(.+)・買うと いつでも ただで 切りかえ$/, (m, p) => { const a = p(m[1]); return a ? `${a} · once bought, switch anytime for free` : null; }],
   [/^(.+)で 買う（([\d,]+)）$/, (m, p) => `Buy with ${m[1] === "アメジスト" ? "amethyst" : m[1] === "エコポイント" ? "eco points" : p(m[1]) || m[1]} (${m[2]})`],
   [/^(.+)が 足りない：あと ([\d,]+)$/, (m, p) => `Not enough ${m[1] === "アメジスト" ? "amethyst" : m[1] === "エコポイント" ? "eco points" : p(m[1]) || m[1]}: ${m[2]} more`],
   [/^(\d+)×(\d+)・(.+)$/, (m, p) => { const t = p(m[3]); return t ? `${m[1]}×${m[2]} · ${t}` : null; }],
-  [/^いま：(\d+)×(\d+)・(.+)$/, (m, p) => `Now: ${m[1]}×${m[2]} · ${p(m[3]) || m[3]}`],
   [/^(アメジスト|エコポイント)で 引っ越す（([\d,]+)）$/, (m) => `Move with ${m[1] === "アメジスト" ? "amethyst" : "eco points"} (${m[2]})`],
   [/^(アメジスト|エコポイント)が 足りない：あと ([\d,]+)$/, (m) => `Not enough ${m[1] === "アメジスト" ? "amethyst" : "eco points"}: ${m[2]} more`],
+  [/^・しまった 家具 (\d+)$/, (m) => ` · ${m[1]} furniture stored`],
+  [/^入りきらない 家具 (\d+) こ は しまう$/, (m) => `${m[1]} furniture that won't fit will be stored`],
+  [/^引っ越した：(\d+)×(\d+)・(.+)・しまった 家具 (\d+)$/, (m, p) => `Moved: ${m[1]}×${m[2]} · ${p(m[3]) || m[3]} · ${m[4]} furniture stored`],
   [/^引っ越した：(\d+)×(\d+)・(.+)$/, (m, p) => `Moved: ${m[1]}×${m[2]} · ${p(m[3]) || m[3]}`],
   // リサイクル（2026-11-27）
   [/^ぜんぶ リサイクル（＋([\d,]+)）$/, (m) => `Recycle all (+${m[1]})`],

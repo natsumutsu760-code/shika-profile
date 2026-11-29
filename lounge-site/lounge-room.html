@@ -37,10 +37,25 @@
   #mvDlg { position:fixed; inset:0; z-index:40; display:grid; place-items:center; padding:16px; background:rgba(27,35,64,.35); } #mvDlg[hidden] { display:none; }   /* 引越し（2026-11-27） */
   .mvbox { width:min(560px, 100%); max-height:88vh; overflow:auto; display:grid; gap:10px; padding:16px; border-radius:22px; background:#fff; box-shadow:0 18px 48px -12px rgba(27,35,64,.45); }
   .mvhd { display:flex; align-items:center; } .mvhd b { font:900 18px/1.2 var(--jp); } .mvx { margin-left:auto; width:36px; height:36px; border-radius:999px; border:1.5px solid var(--line); background:#fff; font:900 16px/1 var(--jp); }
-  .mvnow, .mvnote { font:700 13px/1.5 var(--jp); color:var(--soft); } .mvrow { display:grid; gap:6px; } .mvrow > span { font:900 13px/1 var(--jp); } .mvrow > div { display:flex; flex-wrap:wrap; gap:6px; }
-  .mvrow .chip { display:inline-grid; gap:2px; min-height:36px; padding:6px 12px; border-radius:14px; border:1.5px solid var(--line); background:#fff; font:900 13px/1.2 var(--jp); color:var(--ink); text-align:left; } .mvrow .chip small { font:700 12px/1.2 var(--jp); color:var(--soft); }
-  .mvrow .chip:disabled { opacity:.5; cursor:default; }
-  .mvrow .chip[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; } .mvrow .chip[aria-pressed="true"] small { color:rgba(255,255,255,.75); }
+  /* 部屋の ラインナップ（2026-11-29 鹿さんの カード「部屋をシーズンラインナップのように見た目がわかるように」）：上に えらんだ 部屋の 大きな 絵・下に ランク順の 絵札 */
+  .mvbox.lu { color:var(--ink); width:min(640px, 100%); display:flex; flex-direction:column; gap:8px; padding:14px; } .mvbox.lu > * { flex:none; }   /* 中身を つめない（せまい 枠では 窓の 中で 動かす） */
+  .mvhero { position:relative; border-radius:18px; overflow:hidden; aspect-ratio:16/10; max-height:42vh; width:100%; background:#E9EEF7; box-shadow:inset 0 0 0 3px var(--tier); }
+  .mvhero img { display:block; width:100%; height:100%; object-fit:cover; }
+  .mvhero .rk { position:absolute; left:10px; top:10px; padding:5px 10px; border-radius:999px; background:var(--tier); color:#fff; font:900 12px/1 var(--jp); box-shadow:0 2px 8px rgba(27,35,64,.25); }
+  .mvhero .st { position:absolute; right:10px; top:10px; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.92); color:var(--ink); font:900 12px/1 var(--jp); }
+  .mvhero .nm { position:absolute; left:0; right:0; bottom:0; padding:22px 14px 10px; background:linear-gradient(transparent, rgba(16,22,44,.72)); color:#fff; display:flex; align-items:baseline; gap:8px; }
+  .mvhero .nm b { font:900 20px/1.2 var(--jp); } .mvhero .nm small { font:700 13px/1 var(--num); opacity:.9; }
+  .mvdesc { margin:0; font:700 13px/1.5 var(--jp); color:var(--soft); }
+  .mvline { display:flex; gap:8px; overflow-x:auto; padding:4px 2px 8px; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; }
+  .mvcard { flex:none; width:118px; scroll-snap-align:start; display:grid; gap:0; padding:0; border:0; border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 0 0 2px var(--line); text-align:left; cursor:pointer; }
+  .mvcard img { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; border-top:4px solid var(--tier); }
+  .mvcard span { display:grid; gap:2px; padding:5px 8px 7px; } .mvcard b { font:900 12px/1.25 var(--jp); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mvcard small { font:700 12px/1.2 var(--jp); color:var(--soft); white-space:nowrap; } .mvcard small.own { color:#0E9F6E; } .mvcard small.now { color:var(--sky); }
+  .mvcard small.pr { display:flex; align-items:center; gap:4px; font:700 12px/1.2 var(--num); color:var(--ink); } .am { flex:none; width:8px; height:8px; transform:rotate(45deg); border-radius:2px; background:linear-gradient(135deg, #C9B5FF, #8E6CFF); }
+  .mvcard[aria-pressed="true"] { box-shadow:0 0 0 3px var(--tier); transform:translateY(-2px); }
+  @media (max-height:860px) { .mvhero { max-height:32vh; } }   /* 縦 720〜800 の PC でも 札の 列が 見える ように */
+  @media (max-width:520px) { .mvbox.lu { padding:10px; gap:6px; } .mvhero { max-height:30vh; } .mvhero .nm b { font-size:16px; } .mvcard { width:96px; } }
+  @media (max-height:460px) { #mvDlg { padding:8px; } .mvbox.lu { max-height:calc(100vh - 16px); } .mvhero { max-height:20vh; } .mvhero .nm { padding:14px 10px 6px; } .mvcard { width:84px; } .mvcard span { padding:3px 6px 5px; } .mvbox.lu .mvpay { min-height:36px; } .mvbox.lu .mvgo { gap:3px; } .mvdesc { display:none; } }   /* 本番の 枠（358 × 380） */
   .mvgo { display:grid; gap:6px; } .mvpay { min-height:44px; border-radius:999px; border:0; background:var(--sky); color:#fff; font:900 14px/1 var(--jp); } .mvpay.ask { background:#E0533C; } .mvpay:disabled { opacity:.45; } .mvwhy { font:700 12px/1.3 var(--jp); color:#C2410C; }
   .sw, .edit { padding:9px 16px; border-radius:999px; border:1.5px solid var(--line); background:#fff; font:900 13px/1 var(--jp); color:var(--ink); }
   .edit { background:var(--ink); border-color:var(--ink); color:#fff; }
@@ -458,19 +473,32 @@ async function saveRoom(btn) {
 const OWNED = new Set(["room", ...((ME.room && Array.isArray(ME.room.owned)) ? ME.room.owned : []), RTYPE]);
 const MV = { type: RTYPE, ask: null };
 const fmtN = (x) => Math.round(x).toLocaleString("ja-JP");
+// ランクの 色（〔C〕0＝いまの 部屋 灰・1 緑・2 青・3 紫・4 桃・5 だいだい・6 金。その 先も 金）。〔C〕絵札は 見本の 部屋（見本の 家具と 撮る ために 足した 鉢・ソファ）を 昼で 撮った 物・ランク 0 の 札の 名前「はじめの 部屋」
+const TIER = ["#9AA3B5", "#3FB977", "#2E8BFF", "#8E6CFF", "#F0509A", "#FF8A2E", "#E8A90C"];
+const tierOf = (k) => TIER[Math.min(TIER.length - 1, ROOM_RANK[k] || 0)];
+const thumbOf = (k) => `img/room-thumb-${k}.webp`;
+// その 部屋に 移ると しまう 家具の 数（門番の fitItems と 同じ 決まり：保存ずみの 置き方を 順に 間取りへ 入れ、入らない 物を しまう）
+const storedIn = (t) => { const sz = roomSize(t), ex = layoutCells(t, sz), ok = []; let out = 0; for (const it of JSON.parse(SAVED)) { if (F(it.id) && fits(ok, it, -1, sz, ex)) ok.push({ ...it, uid: ok.length + 1 }); else out++; } return out; };
+const LINEUP = Object.keys(MOVE_TYPES).sort((a, b) => (ROOM_RANK[a] || 0) - (ROOM_RANK[b] || 0));   // ランク順（いまの 部屋が 先）
 function moveHtml() {
   const t = MV.type, own = OWNED.has(t), sz = roomSize(t), cr = roomPrice(t, "res"), ce = roomPrice(t, "eco");
   const res = ME.wallet && ME.wallet.known ? ME.wallet.res : null, eco = ME.bz && ME.bz.eco ? ME.bz.eco.pts : null;
   const btn = (pay, c, have) => { const lack = have != null && c > have, key = pay + ":" + t; return `<button class="mvpay ${MV.ask === key ? "ask" : ""}" data-mvpay="${pay}" ${lack ? "disabled" : ""}>${MV.ask === key ? "もう 1 回 押すと 買って 引っ越す" : `${pay === "res" ? "アメジスト" : "エコポイント"}で 買う（${fmtN(c)}）`}</button>${lack ? `<small class="mvwhy">${pay === "res" ? "アメジスト" : "エコポイント"}が 足りない：あと ${fmtN(c - have)}</small>` : ""}`; };
-  const tag = (k) => (k === RTYPE ? "いまの 部屋" : OWNED.has(k) ? `${roomSize(k)}×${roomSize(k)}・持って いる` : `${roomSize(k)}×${roomSize(k)}・アメジスト ${fmtN(roomPrice(k, "res"))}`);
-  return `<div class="mvbox" role="dialog" aria-modal="true" aria-label="引越し"><div class="mvhd"><b>引越し</b><button class="mvx" data-mvclose aria-label="とじる">×</button></div>
-    <p class="mvnow">いま：${N}×${N}・${MOVE_TYPES[RTYPE]}</p>
-    <div class="mvrow"><span>部屋</span><div>${Object.keys(MOVE_TYPES).map((k) => `<button class="chip ${OWNED.has(k) ? "own" : ""}" data-mvtype="${k}" aria-pressed="${t === k}">${MOVE_TYPES[k]}<small>${tag(k)}</small></button>`).join("")}</div></div>
-    <p class="mvnote">${t === RTYPE ? "いまと 同じ 部屋" : `${sz}×${sz}・${MOVE_TYPE_TEXT[t]}`}</p>
-    ${t === RTYPE ? "" : `<p class="mvnote">${own ? "買って ある 部屋：ただで 切りかえ・入りきらない 家具は しまう" : "買うと いつでも ただで 切りかえ できる・入りきらない 家具は しまう"}</p>`}
-    <div class="mvgo">${t === RTYPE ? "" : own ? `<button class="mvpay" data-mvpay="free">この 部屋に 切りかえる（ただ）</button>` : `${btn("res", cr, res)}${eco != null ? btn("eco", ce, eco) : ""}`}</div></div>`;
+  const state = (k) => (k === RTYPE ? ["now", "使って いる"] : OWNED.has(k) ? ["own", "持って いる"] : ["", `アメジスト ${fmtN(roomPrice(k, "res"))}`]);
+  const card = (k) => { const [c, txt] = state(k); return c ? `<small class="${c}">${txt}</small>` : `<small class="pr" aria-label="${txt}"><i class="am"></i>${fmtN(roomPrice(k, "res"))}</small>`; };   // 札は 値段を アメジストの 印と 数だけ（せまい 札に 入る ように）
+  const rk = ROOM_RANK[t] || 0, [, st] = state(t);
+  return `<div class="mvbox lu" role="dialog" aria-modal="true" aria-label="引越し"><div class="mvhd"><b>引越し</b><button class="mvx" data-mvclose aria-label="とじる">×</button></div>
+    <div class="mvhero" style="--tier:${tierOf(t)}"><img src="${thumbOf(t)}" alt="${MOVE_TYPES[t]}"><span class="rk">${rk ? `ランク ${rk}` : "はじめの 部屋"}</span>${own ? `<span class="st">${st}</span>` : ""}<div class="nm"><b>${MOVE_TYPES[t]}</b><small>${sz}×${sz}</small></div></div>
+    <p class="mvdesc">${MOVE_TYPE_TEXT[t]}${t === RTYPE || own ? "" : "・買うと いつでも ただで 切りかえ"}</p>
+    ${t === RTYPE ? "" : `<div class="mvgo">${own ? `<button class="mvpay" data-mvpay="free">この 部屋に 切りかえる（ただ）</button>` : `${btn("res", cr, res)}${eco != null ? btn("eco", ce, eco) : ""}`}${(() => { const n = storedIn(t); return n ? `<small class="mvwhy">入りきらない 家具 ${n} こ は しまう</small>` : ""; })()}</div>`}
+    <div class="mvline" role="listbox" aria-label="部屋">${LINEUP.map((k) => { return `<button class="mvcard" data-mvtype="${k}" aria-pressed="${t === k}" style="--tier:${tierOf(k)}"><img src="${thumbOf(k)}" alt="" loading="lazy"><span><b>${MOVE_TYPES[k]}</b>${card(k)}</span></button>`; }).join("")}</div></div>`;
 }
-function openMove() { let d = document.getElementById("mvDlg"); if (!d) { d = document.createElement("div"); d.id = "mvDlg"; document.body.appendChild(d); } d.innerHTML = moveHtml(); d.hidden = false; }
+function openMove() { let d = document.getElementById("mvDlg"); if (!d) { d = document.createElement("div"); d.id = "mvDlg"; document.body.appendChild(d); }
+  const x = d.querySelector(".mvline")?.scrollLeft, y = d.querySelector(".mvbox")?.scrollTop, first = d.hidden !== false || !d.innerHTML; d.innerHTML = moveHtml(); d.hidden = false;
+  if (!first && y) d.querySelector(".mvbox").scrollTop = y;   // 札を 押しても 窓の 中の 位置は そのまま
+  const L = d.querySelector(".mvline"); if (!L) return;
+  if (!first && x != null) L.scrollLeft = x; else { const c = L.querySelector('[aria-pressed="true"]'); if (c) L.scrollLeft = Math.max(0, c.offsetLeft - 8); }   // はじめは えらんだ 部屋が 見える 所へ
+}
 document.getElementById("moveBtn").addEventListener("click", openMove);
 document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("#mvDlg button"); if (!b || b.disabled) { if (e.target.id === "mvDlg") { e.target.hidden = true; MV.ask = null; } return; }
@@ -481,7 +509,7 @@ document.body.addEventListener("click", async (e) => {
     if (d.mvpay !== "free") { const key = d.mvpay + ":" + MV.type; if (MV.ask !== key) { MV.ask = key; return openMove(); } }   // 買う ときは 2 回 押す（アメジスト・エコポイントを 使う ため）
     MV.ask = null; const r = await busy(b, () => act("room.move", { type: MV.type, pay: d.mvpay === "eco" ? "eco" : "res" }), "引っ越して います…");
     if (!r.ok) { toast(r.wait ? waitText : r.why || "引っ越せませんでした"); return openMove(); }
-    toast(`引っ越した：${r.size}×${r.size}・${MOVE_TYPES[r.type]}`); setTimeout(() => location.reload(), 700);
+    toast(`引っ越した：${r.size}×${r.size}・${MOVE_TYPES[r.type]}${r.stored ? `・しまった 家具 ${r.stored}` : ""}`); setTimeout(() => location.reload(), 700);
   }
 });
 let tid; function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tid); tid = setTimeout(() => el.classList.remove("on"), 1800); }

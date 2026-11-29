@@ -261,6 +261,8 @@ function modOff(T, b, now) {
   return { ok: true };
 }
 // 防衛に 効く 区画を 建てる（鹿さんの カード「この案」：住めない・素材 3 しゅるい × 10 こ ＋ 20,000 クレジット・1 つの 階に 1 つまで）
+// 素材を 取る 順：品質の 低い 物から・同じ 品質なら 買った 物から（拾った 物を 商人の タスクに のこす。lounge-game.js の takeMats と 同じ。2026-11-29 鹿さんの カード「そろえる」）
+const lowFirst = (p, q) => (p.q || 0) - (q.q || 0) || (q.b ? 1 : 0) - (p.b ? 1 : 0);
 function spBuild(rec, T, b, now) {
   if (T.def) return { ok: false, why: "防衛中は 建てられない" };
   const id = b && b.id, P = typeof id === "string" && Object.hasOwn(SP_BLOCKS, id) ? SP_BLOCKS[id] : null, f = b && b.f;
@@ -272,7 +274,7 @@ function spBuild(rec, T, b, now) {
   const need = spMats(id), own = (rec.own && rec.own.mats) || [], have = (m) => own.filter((x) => x.id === m).reduce((t, x) => t + x.n, 0), short = need.filter(([m, n]) => have(m) < n);
   if (short.length) return { ok: false, why: `素材が 足りない（${short.length} しゅるい）` };
   const used = [];
-  for (const [m, n] of need) { let left = n; for (const x of own.filter((y) => y.id === m).sort((p, q) => (p.q || 0) - (q.q || 0))) { const k = Math.min(left, x.n); if (k > 0) used.push({ id: m, q: x.q || 0, n: k, ...(x.b ? { b: 1 } : {}) }); x.n -= k; left -= k; if (!left) break; } }
+  for (const [m, n] of need) { let left = n; for (const x of own.filter((y) => y.id === m).sort(lowFirst)) { const k = Math.min(left, x.n); if (k > 0) used.push({ id: m, q: x.q || 0, n: k, ...(x.b ? { b: 1 } : {}) }); x.n -= k; left -= k; if (!left) break; } }
   rec.own.mats = own.filter((x) => x.n > 0); rec.credits -= SP_COST.credits; T.spAt[f] = id; T.spUsed[f] = used;
   log(T, `${f + 1} 階に ${P.name}（${SP_COST.credits.toLocaleString("ja-JP")} cr）`, now);
   return { ok: true, id, f, cost: SP_COST.credits };
@@ -288,7 +290,7 @@ function spBackOf(T, f, id) {
   const out = [];
   for (const [m, n] of spBack(id)) {
     if (n <= 0) continue;
-    const G = new Map();   // 同じ 組（品質・印）は まとめる。数で ない・0 以下の 記録は 見ない
+    const G = new Map();   // 同じ 組（品質・印）は まとめる。数が 1〜10 で ない・品質が 0〜Q_TOP の 整数で ない 記録は 見ない
     for (const x of used) if (x && x.id === m && Number.isInteger(x.n) && x.n > 0 && x.n <= SP_COST.n && Number.isInteger(x.q ?? 0) && (x.q ?? 0) >= 0 && (x.q ?? 0) <= Q_TOP) { const q = x.q ?? 0, b = x.b ? 1 : 0, k = q + ":" + b, g = G.get(k); if (g) g.n += x.n; else G.set(k, { q, b, n: x.n }); }
     const L = [...G.values()], tot = L.reduce((t, x) => t + x.n, 0);
     if (tot !== SP_COST.n) { out.push({ id: m, q: 0, n, b: 1 }); continue; }   // 記録が ない・こわれた・あとで 素材や 数が かわった ときは 前の 形
@@ -316,7 +318,7 @@ function modCraft(rec, T, b, now) {
   if ((rec.credits || 0) < MOD_CRAFT.credits) return { ok: false, why: `クレジットが 足りない：あと ${(MOD_CRAFT.credits - (rec.credits || 0)).toLocaleString("ja-JP")}` };
   const own = (rec.own && rec.own.mats) || [], have = (m) => own.filter((x) => x.id === m).reduce((t, x) => t + x.n, 0), short = need.filter(([m, n]) => have(m) < n);
   if (short.length) return { ok: false, why: `素材が 足りない（${short.length} しゅるい）` };
-  for (const [m, n] of need) { let left = n; for (const x of own.filter((y) => y.id === m).sort((p, q) => (p.q || 0) - (q.q || 0))) { const k = Math.min(left, x.n); x.n -= k; left -= k; if (!left) break; } }
+  for (const [m, n] of need) { let left = n; for (const x of own.filter((y) => y.id === m).sort(lowFirst)) { const k = Math.min(left, x.n); x.n -= k; left -= k; if (!left) break; } }
   rec.own.mats = own.filter((x) => x.n > 0); rec.credits -= MOD_CRAFT.credits;
   const star = bpStar(MOD_CRAFT.strength, rngOf(hash(`tdmc:${rec.id ?? ""}:${now}:${id}:${T.modInv.length}`))());
   T.modInv.push({ id, star }); T.mods = T.modInv.length;
