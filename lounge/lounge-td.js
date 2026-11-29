@@ -25,7 +25,7 @@ import { rentOf, rewardOf, battleExp, workExp, foeCount, foeLv, foeTopLv, REVIVE
   MODULES, MOD_OFFER, MOD_CRAFT, modCraftMats, SP_BLOCKS, SP_COST, spMats, spBack, PROP, propNeed, propLvOf, FIRST_FLOORS, firstFloorsOf, BLOCK_LV, blockSlotsOf, FURN_LV, BLUEPRINT, BP_DROP, BP_SCRAP, bpStar, FURN_DROP, furnDropPool, SICK, sickOdds, partPrice, WORK, WORK_OF, SKILL, skillOf, SKILL_IN, PAY, payOf , LIFE } from "./td-numbers.js";
 import { FULL_BLOCKS, availOf, slotCost, shapeOf, roomsOf, roomsPer, hallOk } from "./td-core.js";   // 置き場所は 動く 候補（2026-11-16 案 1。2 代目）
 import { ENEMY_TREES } from "./enemy-trees.js";
-import { ENEMY_MAT, SCRAP } from "./materials.js";
+import { ENEMY_MAT, SCRAP, QUALITY } from "./materials.js";
 import { speciesOf, RANKS, famOf } from "./fusion.js";
 import { levelUp, putMats } from "./lounge-game.js";
 import { foeOf } from "./dungeon-sim.js";
@@ -57,6 +57,7 @@ export function ensureTd(rec) {
   if (!Number.isFinite(T.sig)) T.sig = 0;
   if (!Number.isFinite(T.mods)) T.mods = 0;
   if (!T.spAt || typeof T.spAt !== "object") T.spAt = {};   // 防衛に 効く 区画 { 階: "wire"|"tower"|"ammo" }（2026-11-27）
+  if (!T.spUsed || typeof T.spUsed !== "object") T.spUsed = {};   // 区画を 建てた ときに 使った 素材 { 階: [{ id, q, n, b }] }（こわすと この 中から 半分 もどる。2026-11-29）
   if (!Array.isArray(T.modInv)) T.modInv = [];                  // モジュールの 持ち物 [{ id, star }]
   if (!T.modAt || typeof T.modAt !== "object") T.modAt = {};   // 置いた モジュール
   if (!Array.isArray(T.log)) T.log = [];
@@ -270,19 +271,41 @@ function spBuild(rec, T, b, now) {
   if ((rec.credits || 0) < SP_COST.credits) return { ok: false, why: `クレジットが 足りない：あと ${(SP_COST.credits - (rec.credits || 0)).toLocaleString("ja-JP")}` };
   const need = spMats(id), own = (rec.own && rec.own.mats) || [], have = (m) => own.filter((x) => x.id === m).reduce((t, x) => t + x.n, 0), short = need.filter(([m, n]) => have(m) < n);
   if (short.length) return { ok: false, why: `素材が 足りない（${short.length} しゅるい）` };
-  for (const [m, n] of need) { let left = n; for (const x of own.filter((y) => y.id === m).sort((p, q) => (p.q || 0) - (q.q || 0))) { const k = Math.min(left, x.n); x.n -= k; left -= k; if (!left) break; } }
-  rec.own.mats = own.filter((x) => x.n > 0); rec.credits -= SP_COST.credits; T.spAt[f] = id;
+  const used = [];
+  for (const [m, n] of need) { let left = n; for (const x of own.filter((y) => y.id === m).sort((p, q) => (p.q || 0) - (q.q || 0))) { const k = Math.min(left, x.n); if (k > 0) used.push({ id: m, q: x.q || 0, n: k, ...(x.b ? { b: 1 } : {}) }); x.n -= k; left -= k; if (!left) break; } }
+  rec.own.mats = own.filter((x) => x.n > 0); rec.credits -= SP_COST.credits; T.spAt[f] = id; T.spUsed[f] = used;
   log(T, `${f + 1} 階に ${P.name}（${SP_COST.credits.toLocaleString("ja-JP")} cr）`, now);
   return { ok: true, id, f, cost: SP_COST.credits };
 }
 // こわす（2026-11-28 鹿さんの カード「② こわせる ように」→「素材の 半分が もどる」：素材 3 しゅるいが 5 こずつ もどる・クレジットは もどらない。こわした 階には また 建てられる）
-// 〔C〕防衛中は こわせない・画面は いま 見て いる 階の 区画を こわす（2 回 押す）・もどる 素材は 品質 0・「買った 物」の 印（b。店で 買った 素材を 建てて こわすと「拾った 物」に かわる 抜け道を ふさぐ。拾った 素材で 建てても 買った 物で もどる）。倉庫に 入らない 分は あずかり箱へ
+// 〔C〕防衛中は こわせない・画面は いま 見て いる 階の 区画を こわす（2 回 押す）・倉庫に 入らない 分は あずかり箱へ
+// もどる 素材（2026-11-29 鹿さんの カード「もどる 素材を 直す」：建てた ときの 素材を 覚えて おき、その 品質と 印の まま 半分 返す 形など）。覚えるのは spUsed。
+// 〔C〕まざった ときは 割合で 分ける・割り切れない 分は 端数の 大きい 物から（同じ なら 拾った 物・品質の 高い 物から）。記録の ない 前の 区画と、その 素材の 正しい 記録の 合計が 建てる ときの 数（SP_COST.n）に ならない ときは 品質 0・「買った 物」の 印（拾ったか わからない ため）
+const Q_TOP = Math.max(...Object.values(QUALITY).flatMap((o) => Object.keys(o).map(Number)));   // 品質の いちばん 上（記録の 確かめ）
+function spBackOf(T, f, id) {
+  const used = Array.isArray(T.spUsed[f]) ? T.spUsed[f] : null;
+  if (!used) return spBack(id).filter(([, n]) => n > 0).map(([m, n]) => ({ id: m, q: 0, n, b: 1 }));
+  const out = [];
+  for (const [m, n] of spBack(id)) {
+    if (n <= 0) continue;
+    const G = new Map();   // 同じ 組（品質・印）は まとめる。数で ない・0 以下の 記録は 見ない
+    for (const x of used) if (x && x.id === m && Number.isInteger(x.n) && x.n > 0 && x.n <= SP_COST.n && Number.isInteger(x.q ?? 0) && (x.q ?? 0) >= 0 && (x.q ?? 0) <= Q_TOP) { const q = x.q ?? 0, b = x.b ? 1 : 0, k = q + ":" + b, g = G.get(k); if (g) g.n += x.n; else G.set(k, { q, b, n: x.n }); }
+    const L = [...G.values()], tot = L.reduce((t, x) => t + x.n, 0);
+    if (tot !== SP_COST.n) { out.push({ id: m, q: 0, n, b: 1 }); continue; }   // 記録が ない・こわれた・あとで 素材や 数が かわった ときは 前の 形
+    const want = Math.min(n, tot), P = L.map((x) => ({ x, k: Math.floor((x.n * want) / tot), r: ((x.n * want) / tot) % 1 }));
+    let left = want - P.reduce((t, p) => t + p.k, 0);
+    for (const p of P.slice().sort((a, c) => c.r - a.r || (a.x.b ? 1 : 0) - (c.x.b ? 1 : 0) || (c.x.q || 0) - (a.x.q || 0))) { if (left <= 0) break; p.k++; left--; }
+    for (const p of P) if (p.k > 0) out.push({ id: m, q: p.x.q, n: p.k, ...(p.x.b ? { b: 1 } : {}) });
+  }
+  return out;
+}
 function spOff(rec, T, b, now) {
   if (T.def) return { ok: false, why: "防衛中は こわせない" };
   const f = b && b.f, id = Number.isInteger(f) && Object.hasOwn(T.spAt, f) ? T.spAt[f] : null, P = typeof id === "string" && Object.hasOwn(SP_BLOCKS, id) ? SP_BLOCKS[id] : null;
   if (!P) return { ok: false, why: "その 階には 区画が ない" };
-  delete T.spAt[f];
-  const back = spBack(id).filter(([, n]) => n > 0).map(([m, n]) => ({ id: m, q: 0, n, b: 1 })), put = putMats(rec, back, now), n = back.reduce((t, x) => t + x.n, 0);
+  const back = spBackOf(T, f, id);
+  delete T.spAt[f]; delete T.spUsed[f];
+  const put = putMats(rec, back, now), n = back.reduce((t, x) => t + x.n, 0);
   log(T, `${f + 1} 階の ${P.name} を こわした（素材 ${n} こ もどる）`, now);
   return { ok: true, id, f, back: back.map((x) => [x.id, x.n]), box: put.box.reduce((t, x) => t + x.n, 0) };
 }
