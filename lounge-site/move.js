@@ -11,7 +11,7 @@ export const MOVE_TOP = { res: 5000, eco: 1000000 };   // ランク 6 から 先
 export const moveSize = (rank) => (rank <= 5 ? MOVE_RANKS[Math.max(0, rank | 0)].n : 16 + 2 * ((rank | 0) - 5));
 export const movePrice = (rank, pay) => { const r = Math.max(1, rank | 0), P = r <= 5 ? MOVE_RANKS[r] : MOVE_TOP; return pay === "eco" ? P.eco : P.res; };
 export const MOVE_TYPES = { room: "いまの 部屋", roof: "屋上", warehouse: "倉庫", washitsu: "和室", base: "前線基地", ruin: "緑の 廃墟", night: "夜景の 高層", ocean: "海の 見える 部屋", vip: "VIP ラウンジ" };
-export const MOVE_TYPE_TEXT = { room: "いまの 部屋の まま", roof: "空と フェンス", warehouse: "コンテナと 鉄骨", washitsu: "畳と 障子", base: "土のう・有刺線・地図", ruin: "コンクリートと つる・手前と 右に 草地", night: "ガラスの かべと 夜の 街・ロフト", ocean: "ガラスの かべと 海・テラス", vip: "水の 帯と 泡の 柱・プール・通路" };
+export const MOVE_TYPE_TEXT = { room: "いまの 部屋の まま", roof: "空と フェンス", warehouse: "波板と 鉄骨", washitsu: "畳と 障子", base: "土のう・有刺線・地図", ruin: "コンクリートと つる・手前と 右に 草地", night: "ガラスの かべと 夜の 街・ロフト", ocean: "ガラスの かべと 海・テラス", vip: "水の 帯と 泡の 柱・プール・通路" };
 // 部屋（種類）ごとの ランク（2026-11-27 鹿さん「広さの基準はランクで決めますが間取り(ロフト付き)や構造はその部屋毎に変わる」「スキンと同じ考え方というのはデザインについてです。」）
 // ランクの わりふり：鹿さんの カード「この まま」（1 屋上・倉庫／2 和室・前線基地／3 緑の 廃墟／4 夜景の 高層／5 海の 見える 部屋／6 VIP ラウンジ）。部屋を 足す ときは 7 から 先も 足せる（上限なし）
 export const ROOM_RANK = { room: 0, roof: 1, warehouse: 1, washitsu: 2, base: 2, ruin: 3, night: 4, ocean: 5, vip: 6 };
