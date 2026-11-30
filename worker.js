@@ -393,7 +393,8 @@ async function headSha() {
   return head.v || "main";
 }
 // 中の "./x.js"・"/lounge/x.js" に ?v=版 を つける（読みこまれた 先でも また つけるので、下の 部品まで 同じ 版に なる）
-const withVer = (src, v) => (SHA_RX.test(v) ? src.replace(/(["'])((?:\.\/|\/lounge\/)[a-z0-9][a-z0-9_-]*\.js)\1/g, "$1$2?v=" + v + "$1") : src);
+//   n：帯が 読み直す ときの 回数（1〜99）。版と いっしょに 下の 部品にも 付ける（ブラウザが 覚えた 失敗を さける。2026-11-30）
+const withVer = (src, v, n) => { const q = [SHA_RX.test(v) ? "v=" + v : "", n ? "n=" + n : ""].filter(Boolean).join("&"); return q ? src.replace(/(["'])((?:\.\/|\/lounge\/)[a-z0-9][a-z0-9_-]*\.js)\1/g, "$1$2?" + q + "$1") : src; };
 
 async function page() {
   const v = await headSha();
@@ -404,19 +405,36 @@ async function page() {
 
 // ラウンジの 画面（lounge-site/ の HTML・JS・絵）を GitHub から取って出す。HTML には本物の印を入れる（見本では同じファイルが ためしの門番で動く）
 const LOUNGE_TYPE = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", png: "image/png", jpg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", mp3: "audio/mpeg", mp4: "video/mp4" };
-async function loungePage(p, ver, range) {
+// GitHub から 取る（2026-11-30 鹿さんの カード「門番と帯の両方を直す」）：取れない・途中で エラー・JS と HTML の 本文を 読む 途中で 切れた ときは 0.3 秒・1 秒 あけて 2 回まで 取り直す。
+//   404 は JS だけ 取り直す。ためるのは 取れた 物（200 台）と JS 以外の 404（60 秒）だけ〔C〕。返すのは { r: 返事, t: JS と HTML の 本文 }
+async function rawGet(u, ttl, kind) {
+  const js = kind === "js", txt = js || kind === "html";
+  for (let i = 0; ; i++) {
+    let r = null, t = null;
+    try {
+      r = await fetch(u, { cf: { cacheTtlByStatus: js ? { "200-299": ttl, "300-599": -1 } : { "200-299": ttl, "404": 60, "300-399": -1, "400-403": -1, "405-599": -1 }, cacheEverything: true } });
+      if (r.ok && txt) t = await r.text();
+    } catch (e) { r = null; }
+    if ((r && (r.ok || (r.status === 404 && !js))) || i >= 2) return { r, t };
+    try { if (r && r.body && !r.bodyUsed) await r.body.cancel(); } catch (e) {}
+    await new Promise((ok) => setTimeout(ok, i ? 1000 : 300));
+  }
+}
+async function loungePage(p, ver, range, n) {
   if (p === "/lounge" || p === "/lounge/") return new Response(null, { status: 302, headers: { Location: "/lounge/lounge-room.html" } });
   // pixelfx/core/・pixelfx/fx/〇〇/：クローラーの 戦いの エフェクト（前は 返さず 表の ページが 返り、クローラーが 開かなかった。2026-11-11）。_lib.js の ように _ で 始まる 物も
   const m = /^\/lounge\/((?:img\/|voice\/|brief\/|pixelfx\/(?:core|fx\/[a-z]+)\/)?_?[a-z0-9][a-z0-9_-]*\.(html|js|png|jpg|webp|svg|mp3|mp4))$/.exec(p);
   if (!m) return null;
   // ?v=版 は JS だけ・見た ことの ある 版だけ その 版の まま（中身が かわらないので ずっと ためて よい）。HTML と 絵は いつも いまの 版
   const now = await headSha(), pinned = m[2] === "js" && SHA_RX.test(ver || "") && seenHeads.includes(ver), v = pinned ? ver : now;
-  const r = await fetch(REPO_RAW + v + "/lounge-site/" + m[1], { cf: { cacheTtl: SHA_RX.test(v) ? 86400 : 300, cacheEverything: true } });
-  if (!r.ok) return new Response("", { status: r.status === 404 ? 404 : 502 });
+  const nn = m[2] === "js" && /^[1-9][0-9]?$/.test(n || "") ? n : "";   // 帯の 読み直しの 回数（JS だけ）
+  const { r, t } = await rawGet(REPO_RAW + v + "/lounge-site/" + m[1], SHA_RX.test(v) ? 86400 : 300, m[2]);
+  // 取れない ときも 帯（http://absolute）が 番号を 読める ように 印を 付け、ためない（ブラウザが 次に 取り直せる）
+  if (!r || !r.ok) return new Response("", { status: r && r.status === 404 ? 404 : 502, headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
   // HTML は MONO LINK の配信ページの枠（ラウンジのタブ）からだけ読み込める（ほかのサイトには埋め込ませない）
-  if (m[2] === "html") return new Response(withVer((await r.text()).replace("<head>", "<head><script>window.MONO_LINK_REAL = true;</script>"), v), { headers: { "Content-Type": LOUNGE_TYPE.html, "Cache-Control": "no-cache", ...SEC, "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'" } });
+  if (m[2] === "html") return new Response(withVer(t.replace("<head>", "<head><script>window.MONO_LINK_REAL = true;</script>"), v), { headers: { "Content-Type": LOUNGE_TYPE.html, "Cache-Control": "no-cache", ...SEC, "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'" } });
   // JS は OBS の 鹿物語（http://absolute）からも 読む（配信の 中継で 派遣を 計算しなおす）。中身は GitHub に 公開して いる 物
-  if (m[2] === "js") return new Response(withVer(await r.text(), v), { headers: { "Content-Type": LOUNGE_TYPE.js, "Cache-Control": pinned ? "public, max-age=31536000, immutable" : ver ? "public, max-age=60" : "public, max-age=300", ...SEC, "Access-Control-Allow-Origin": "*" } });
+  if (m[2] === "js") return new Response(withVer(t, v, nn), { headers: { "Content-Type": LOUNGE_TYPE.js, "Cache-Control": pinned ? "public, max-age=31536000, immutable" : ver ? "public, max-age=60" : "public, max-age=300", ...SEC, "Access-Control-Allow-Origin": "*" } });
   // 動画（brief/ の mp4）：携帯の Safari は Range（途中から）で 取るので 206 で 切って 返す（2026-11-12）
   if (m[2] === "mp4") {
     const buf = await r.arrayBuffer(), n = buf.byteLength, g = /^bytes=(\d*)-(\d*)$/.exec(range || ""), hd = { "Content-Type": LOUNGE_TYPE.mp4, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=300", ...SEC };
@@ -531,7 +549,7 @@ async function route(req, env) {
     if (url.pathname.startsWith("/api/")) return json({ error: "notfound" }, 404);
     if (url.pathname === "/mx-replay.js" && req.method === "GET") return replayJs();
     if (url.pathname === "/cosme-en.json" && req.method === "GET") return cosmeEn();
-    if (url.pathname === "/lounge" || url.pathname.startsWith("/lounge/")) { const lp = await loungePage(url.pathname, url.searchParams.get("v"), req.headers.get("Range")); if (lp) return lp; }
+    if (url.pathname === "/lounge" || url.pathname.startsWith("/lounge/")) { const lp = await loungePage(url.pathname, url.searchParams.get("v"), req.headers.get("Range"), url.searchParams.get("n")); if (lp) return lp; }
     if (url.pathname === "/card.html" && req.method === "GET") return cardPage();
     if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "method" }, 405);
     return page();
