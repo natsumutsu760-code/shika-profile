@@ -146,7 +146,8 @@ import { MOVE_TYPES, MOVE_TYPE_TEXT, rankOfSize, ROOM_RANK, layoutCells, roomSiz
 import { me, act, busy, waitText, demoMode } from "./lounge-client.js";   // 部屋の 置き方・昼と夜は 門番に しまう（見本では ブラウザの 中の ためしの 門番）
 import { mountWallet } from "./wallet-bar.js"; mountWallet();   // 上の 通貨の 札（玉・アメジスト・クレジット）と 両替
 import { makePet3, SPECIES3 } from "./pets.js";
-import { LUX, luxTick, luxScene, luxOnBg } from "./room-lux.js";   // 高い ティアの 部屋（見本。2026-11-27 鹿さんの 部屋の 注文）
+import { LUX, luxTick, luxScene, luxOnBg, phM } from "./room-lux.js";   // 高い ティアの 部屋（見本。2026-11-27 鹿さんの 部屋の 注文）
+import { boxUV, whenPhoto } from "./room-tex.js";   // 低い ランクの 部屋の 写真の 質感（2026-11-30）
 
 const q = new URLSearchParams(location.search);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -260,49 +261,56 @@ function buildRoom() {
   marks();
 }
 // 床と かべ：種類ごと（いまの 部屋・屋上・倉庫・和室・前線基地）。飾りは マスの 外か かべの 上の ほう（家具を 置く マスを ふさがない）
+// 低い ランクの 部屋も 写真の 質感（2026-11-29 鹿さんの カード「低い 部屋も 写真の 質感に」・2026-11-30「この形でよい」）。Poly Haven（CC0）の 写真を 加工した img/room-<名前>-d／-n.webp
+//   〔C〕高い ティアとの 差（スキンの ★の ように 上ほど 足す）：ここは 床と かべの 質感だけ。つやの 絵・反射・光の 輪・光の つぶ・動く 水は 高い ティア（room-lux.js）だけ
 function buildShell(g) {
   if (LT) { LUX[LT].build({ g, K, N, night: S.night, scene, renderer }); return; }
-  const n = S.night, H = -N / 2, tile = (a, b) => { for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) K.box(g, 1, 0.2, 1, K.mat((i + j) % 2 ? a : b), i + H + 0.5, -0.2, j + H + 0.5); };
-  const walls = (m, h = 4) => { K.box(g, N + 0.3, h, 0.3, m, -0.15, -0.2, H - 0.15); K.box(g, 0.3, h, N, m, H - 0.15, -0.2, 0); };
-  if (RTYPE === "roof") {   // 屋上：コンクリの 床・低い 立ち上がり・金網の フェンス・室外機
-    tile(n ? "#3A4060" : "#C4C9D3", n ? "#363C5A" : "#CDD2DB");
-    const par = K.mat(n ? "#4A5070" : "#B5BBC6"); K.box(g, N + 0.3, 0.45, 0.3, par, -0.15, -0.2, H - 0.15); K.box(g, 0.3, 0.45, N, par, H - 0.15, -0.2, 0);
+  const n = S.night, H = -N / 2;
+  // 写真の 材質：読めるまでは pre の 色・読めたら 写真 × tint（夜の tint は 前の 部屋の 夜の 明るさに 合わせた）。rx：横に 貼る 回数（畳の 半畳）
+  const ph = (name, pre, tint, o = {}, ns = 1, rx = 1) => { const m = phM(name, rx, 1, { std: true, color: pre, rough: 0.9, ...o }, ns); whenPhoto(name, () => m.color.set(tint)); return m; };
+  const tb = (s, w, h, d, m, x, y, z) => boxUV(K.box(g, w, h, d, m, x, y, z), s);   // 実寸で 貼る 箱（s：写真 1 枚が 何 マスか。1 マス ≒ 0.9 m）
+  const floor = (m, s) => { tb(s, N, 0.2, N, m, 0, -0.2, 0).castShadow = false; };
+  const walls = (m, s, h = 4) => { tb(s, N + 0.3, h, 0.3, m, -0.15, -0.2, H - 0.15); tb(s, 0.3, h, N, m, H - 0.15, -0.2, 0); };
+  if (RTYPE === "roof") {   // 屋上：コンクリの 敷石・コンクリの 立ち上がり・金網の フェンス・室外機
+    floor(ph("rooffloor", n ? "#3A4060" : "#C4C9D3", n ? "#4F5980" : "#FFFFFF"), 2);
+    const par = ph("roofwall", n ? "#4A5070" : "#B5BBC6", n ? "#696F95" : "#F9FDFF"); tb(2.2, N + 0.3, 0.45, 0.3, par, -0.15, -0.2, H - 0.15); tb(2.2, 0.3, 0.45, N, par, H - 0.15, -0.2, 0);
     const post = K.mat(n ? "#8A92B0" : "#7A8294"), net = new THREE.MeshStandardMaterial({ color: n ? "#9AA6D0" : "#8A93A8", transparent: true, opacity: 0.28, side: THREE.DoubleSide });
     for (let k = 0; k <= N; k += 1) { K.box(g, 0.06, 2.0, 0.06, post, k + H, 0.25, H - 0.15); K.box(g, 0.06, 2.0, 0.06, post, H - 0.15, 0.25, k + H); }
     K.box(g, N, 1.8, 0.02, net, 0, 0.35, H - 0.15); K.box(g, 0.02, 1.8, N, net, H - 0.15, 0.35, 0); K.box(g, N, 0.05, 0.05, post, 0, 2.2, H - 0.15); K.box(g, 0.05, 0.05, N, post, H - 0.15, 2.2, 0);
     for (const z of [H + 1.2, H + 2.6]) { K.box(g, 0.9, 0.7, 0.6, K.mat("#E4E7EE"), H - 0.9, -0.2, z); K.cyl(g, 0.24, 0.24, 0.04, K.mat("#5A6070"), H - 0.58, 0.05, z, 12).rotation.z = Math.PI / 2; }   // 室外機（フェンスの 外）
     return;
   }
-  if (RTYPE === "warehouse") {   // 倉庫：コンクリの 床・波板の かべ・鉄骨の 柱と はり・外に コンテナ
-    tile(n ? "#3B3F52" : "#A9AEB8", n ? "#373B4D" : "#B1B6BF");
-    const wm = K.mat(n ? "#3E4660" : "#8C96A4"); walls(wm);
-    for (let k = 0; k < N; k += 0.5) { K.box(g, 0.08, 4, 0.06, K.mat(n ? "#4A5270" : "#7E8896"), k + H + 0.25, -0.2, H + 0.0); K.box(g, 0.06, 4, 0.08, K.mat(n ? "#4A5270" : "#7E8896"), H + 0.0, -0.2, k + H + 0.25); }   // 波板の すじ
+  if (RTYPE === "warehouse") {   // 倉庫：すり減った コンクリの 床・波板の かべ（すじは 写真の 凹凸）・鉄骨の 柱と はり・つり下げの 灯り
+    floor(ph("whfloor", n ? "#3B3F52" : "#A9AEB8", n ? "#61647D" : "#FFFFFF"), 3.3);
+    walls(ph("whwall", n ? "#3E4660" : "#8C96A4", n ? "#757C9B" : "#FCFFFF", { rough: 0.6 }, 1.4), 3);
     const st = K.mat(n ? "#C2563A" : "#D0663E"); for (const k of [0, N / 2, N]) { K.box(g, 0.22, 3.8, 0.22, st, k + H, -0.2, H + 0.12); K.box(g, 0.22, 3.8, 0.22, st, H + 0.12, -0.2, k + H); }
     K.box(g, N, 0.24, 0.2, st, 0, 3.3, H + 0.12); K.box(g, 0.2, 0.24, N, st, H + 0.12, 3.3, 0);
     K.box(g, 0.8, 0.14, 0.6, K.glow("#FFE3A3", 1.2), 0, 3.0, H + 0.6);   // つり下げの 灯り
     return;
   }
-  if (RTYPE === "washitsu") {   // 和室：畳（1 × 2 マス）・障子の かべ・木の 柱
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j += 2) { const rot = (i + j / 2) % 2; K.box(g, 0.98, 0.2, Math.min(2, N - j) - 0.02, K.mat(rot ? (n ? "#5A5A3A" : "#D6CC8E") : (n ? "#55553A" : "#CFC585")), i + H + 0.5, -0.2, j + H + Math.min(2, N - j) / 2); }
-    const sj = new THREE.MeshStandardMaterial({ color: n ? "#E8E2CC" : "#FBF7EA", emissive: n ? "#FFE9B0" : "#000000", emissiveIntensity: n ? 0.25 : 0 }), wd = K.mat(n ? "#5A4230" : "#8B6A45");
-    walls(sj, 3.2);
-    for (let k = 0; k <= N; k += 1) { K.box(g, 0.08, 3.2, 0.34, wd, k + H, -0.2, H - 0.15); K.box(g, 0.34, 3.2, 0.08, wd, H - 0.15, -0.2, k + H); }
-    for (const y of [0.9, 1.6, 2.3]) { K.box(g, N, 0.04, 0.33, wd, 0, y, H - 0.15); K.box(g, 0.33, 0.04, N, wd, H - 0.15, y, 0); }
-    K.box(g, N + 0.3, 0.12, 0.36, wd, -0.15, 3.0, H - 0.15); K.box(g, 0.36, 0.12, N, wd, H - 0.15, 3.0, 0);
+  if (RTYPE === "washitsu") {   // 和室：へりの ある 畳（2 × 1 マス。列ごとに 1 マス ずらし、はしは 半畳）・障子の かべ・檜の 柱
+    const tf = ph("tatami", n ? "#5A5A3A" : "#D6CC8E", n ? "#808D82" : "#FFFFFF"), th = ph("tatami", n ? "#5A5A3A" : "#D6CC8E", n ? "#808D82" : "#FFFFFF", {}, 1, 0.5);   // 畳の 写真は 1 枚ぶん（長い 辺に へり）
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; ) { const w = (j % 2 && i === 0) || i === N - 1 ? 1 : 2; K.box(g, w - 0.02, 0.2, 0.98, w === 2 ? tf : th, i + H + w / 2, -0.2, j + H + 0.5).castShadow = false; i += w; }
+    const sj = ph("roomwall", n ? "#E8E2CC" : "#FBF7EA", n ? "#E8E2CC" : "#FFFBEE", { emissive: n ? "#FFE9B0" : "#000000", emissiveIntensity: n ? 0.25 : 0, rough: 0.95 }, 0.5), wd = ph("hinoki", n ? "#5A4230" : "#8B6A45", n ? "#857F8C" : "#DDD3CA", { rough: 0.7 });
+    walls(sj, 2, 3.2);
+    for (let k = 0; k <= N; k += 1) { tb(2.1, 0.08, 3.2, 0.34, wd, k + H, -0.2, H - 0.15); tb(2.1, 0.34, 3.2, 0.08, wd, H - 0.15, -0.2, k + H); }
+    for (const y of [0.9, 1.6, 2.3]) { tb(2.1, N, 0.04, 0.33, wd, 0, y, H - 0.15); tb(2.1, 0.33, 0.04, N, wd, H - 0.15, y, 0); }
+    tb(2.1, N + 0.3, 0.12, 0.36, wd, -0.15, 3.0, H - 0.15); tb(2.1, 0.36, 0.12, N, wd, H - 0.15, 3.0, 0);
     return;
   }
-  if (RTYPE === "base") {   // 前線基地：板の 床・土のうの かべ・有刺線・作戦の 地図
-    tile(n ? "#4A3F36" : "#9C8A68", n ? "#463B32" : "#A69472");
-    const bag = K.mat(n ? "#6E6448" : "#C2AF80");
-    for (let r = 0; r < 3; r++) for (let k = 0; k < N; k += 0.75) { const o = r % 2 ? 0.37 : 0; if (k + o + 0.7 > N + 0.01) continue; K.box(g, 0.72, 0.36, 0.42, bag, k + o + H + 0.36, -0.2 + r * 0.36, H - 0.2); K.box(g, 0.42, 0.36, 0.72, bag, H - 0.2, -0.2 + r * 0.36, k + o + H + 0.36); }
-    const pl = K.mat(n ? "#3E3428" : "#7A6446"); K.box(g, N + 0.3, 2.6, 0.12, pl, -0.15, 0.88, H - 0.36); K.box(g, 0.12, 2.6, N, pl, H - 0.36, 0.88, 0);
+  if (RTYPE === "base") {   // 前線基地：古い 板の 床・麻の 土のうの かべ・合板・有刺線・作戦の 地図
+    floor(ph("basefloor", n ? "#4A3F36" : "#9C8A68", n ? "#7F8093" : "#FFFFFF"), 2.2);
+    const bag = ph("sack", n ? "#6E6448" : "#C2AF80", n ? "#919294" : "#FDFBFD", {}, 1.2);
+    for (let r = 0; r < 3; r++) for (let k = 0; k < N; k += 0.75) { const o = r % 2 ? 0.37 : 0; if (k + o + 0.7 > N + 0.01) continue; tb(0.3, 0.72, 0.36, 0.42, bag, k + o + H + 0.36, -0.2 + r * 0.36, H - 0.2); tb(0.3, 0.42, 0.36, 0.72, bag, H - 0.2, -0.2 + r * 0.36, k + o + H + 0.36); }
+    const pl = ph("plywood", n ? "#3E3428" : "#7A6446", n ? "#82889B" : "#F4F5F9"); tb(1.1, N + 0.3, 2.6, 0.12, pl, -0.15, 0.88, H - 0.36); tb(1.1, 0.12, 2.6, N + 0.42, pl, H - 0.36, 0.88, -0.21);   // 左の 板は 奥の 板まで のばす（角の すき間を ふさぐ）
     for (let k = 0; k < N; k += 0.5) { const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.015, 4, 10), K.mat("#9AA0AE")); r1.position.set(k + H + 0.25, 3.62, H - 0.3); g.add(r1); const r2 = r1.clone(); r2.position.set(H - 0.3, 3.62, k + H + 0.25); r2.rotation.y = Math.PI / 2; g.add(r2); }
-    const mp = new THREE.Group(); mp.position.set(N / 2 - 1.6, 2.4, H - 0.28); g.add(mp); K.box(mp, 1.6, 1.0, 0.04, K.mat("#E8DDBA")); K.box(mp, 1.7, 0.06, 0.06, pl, 0, -0.03, 0); K.box(mp, 1.7, 0.06, 0.06, pl, 0, 1.0, 0);
+    const mp = new THREE.Group(); mp.position.set(N / 2 - 1.6, 2.4, H - 0.28); g.add(mp); K.box(mp, 1.6, 1.0, 0.04, K.mat("#E8DDBA")); const fr = K.mat(n ? "#3E3428" : "#7A6446"); K.box(mp, 1.7, 0.06, 0.06, fr, 0, -0.03, 0); K.box(mp, 1.7, 0.06, 0.06, fr, 0, 1.0, 0);   // 地図の わくは 単色（細い 箱に 写真が つぶれない ように）
     for (const [x, y, c] of [[-0.4, 0.3, "#E0533C"], [0.2, 0.6, "#2E7AB8"], [0.5, 0.25, "#E0533C"], [-0.1, 0.75, "#22AA66"]]) K.box(mp, 0.06, 0.06, 0.06, K.mat(c), x, y, 0.03);
     return;
   }
-  tile(n ? "#2A3157" : "#E4E9F4", n ? "#252B4E" : "#EDF1F8");   // いまの 部屋
-  walls(n ? K.mat("#20274A") : K.mat("#FFFFFF", { emissive: "#DCE3F0", emissiveIntensity: 0.3 }));
+  // いまの 部屋：明るい 木の 床・白い 塗りかべ・かべの 下の 青と 紫の 光の 線
+  floor(ph("roomfloor", n ? "#2A3157" : "#E4E9F4", n ? "#4A5690" : "#FFFFFF", { rough: 0.6 }, 0.8), 1.9);
+  walls(ph("roomwall", n ? "#20274A" : "#FFFFFF", n ? "#242B52" : "#FFFFFF", n ? { rough: 0.95 } : { rough: 0.95, emissive: "#DCE3F0", emissiveIntensity: 0.3 }, 0.6), 2);
   K.box(g, N, 0.08, 0.04, K.glow("#2EA8FF"), 0, 0.02, H + 0.02); K.box(g, 0.04, 0.08, N, K.glow("#8E6CFF"), H + 0.02, 0.02, 0);
 }
 // えらんだ 物の 黄色い わく・もって いる 物の 半とうめいと 緑（置ける）／赤（置けない）

@@ -1,4 +1,4 @@
-// 部屋の 質感（テクスチャ）を その場で 描く（画像ファイルを ふやさない）。高い ティアの 部屋（room-lux.js）が 使う
+// 部屋の 質感（テクスチャ）：その場で 描く 質感（画像ファイルを ふやさない）と、Poly Haven の 写真の 質感（img/room-<名前>-d／-n／-r.webp）を 読む 道具。高い ティアの 部屋（room-lux.js）と 低い ランクの 部屋（lounge-room.html の buildShell。2026-11-30）が 使う
 // 2026-11-27 鹿さん「高ティアなのにあまりテクスチャに差がない。スキンの考え方と違う。」→ 高い ティアほど 質感と 動きを はっきり 足す
 // どれも くり返して 貼れる（つなぎ目なし）。色の 絵（map）と 凹凸（normalMap）を かえす。同じ 物は 1 回だけ 描く
 import * as THREE from "three";
@@ -117,6 +117,17 @@ const ROUGH = new Set(["vipfloor", "nightfloor", "pool", "vipwall", "leather", "
 // 写真が ぜんぶ 読めたら cb（読めない ときは よばない＝描いた 質感の まま）
 export function whenPhoto(name, cb) { const urls = ["d", "n", ...(ROUGH.has(name) ? ["r"] : [])].map((k) => `img/room-${name}-${k}.webp`); let left = urls.length; for (const u of urls) { const p = photoSrc(u, u.endsWith("-d.webp")); if (p.ok) { if (--left === 0) cb(); } else p.cbs.push(() => { if (--left === 0) cb(); }); } }
 export function photo(name, rx, ry = rx) { const b = `img/room-${name}`; return { map: photoOne(`${b}-d.webp`, rx, ry, true), normalMap: photoOne(`${b}-n.webp`, rx, ry, false), ...(ROUGH.has(name) ? { roughnessMap: photoOne(`${b}-r.webp`, rx, ry, false) } : {}) }; }
+// 箱の 面ごとに 実寸で 貼る（2026-11-30 低い ランクの 部屋）。s：写真 1 枚が 何 マスか。u は 面の 長い 辺に 沿う（柱の 木目は 縦・はりは 横）
+// 部屋の 中の 置き場所（mesh.position）も 足すので、となりの 箱とも 模様が つながる。材質の repeat は 1 の まま 使う
+export function boxUV(mesh, s) {
+  const G = mesh.geometry, P = G.attributes.position, Nm = G.attributes.normal, U = G.attributes.uv, { width: w, height: h, depth: d } = G.parameters, o = mesh.position;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i) + o.x, y = P.getY(i) + o.y, z = P.getZ(i) + o.z;
+    const [a, b, ea, eb] = Math.abs(Nm.getX(i)) > 0.5 ? [z, y, d, h] : Math.abs(Nm.getY(i)) > 0.5 ? [x, z, w, d] : [x, y, w, h];
+    if (ea >= eb) U.setXY(i, a / s, b / s); else U.setXY(i, b / s, a / s);
+  }
+  U.needsUpdate = true; return mesh;
+}
 // 写真の 空（反射用）。読めたら cb(texture)
 export function photoEnv(name, renderer, cb) {
   const img = new Image(); img.onload = () => { const t = new THREE.Texture(img); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const pm = new THREE.PMREMGenerator(renderer), e = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); cb(e); }; img.src = `img/room-${name}-env.webp`;

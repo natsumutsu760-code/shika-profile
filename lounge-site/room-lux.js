@@ -5,6 +5,7 @@
 //   「ロフトやテラスがついているかはその部屋毎に変わるものでランクでは決まらない。」「高ティアなのにあまりテクスチャに差がない。スキンの考え方と違う。」
 // 間取り（家具を 置ける 所・ふさがる 所）は move.js の roomLayout（門番と 同じ）。ここは 見た目だけ
 // 〔C〕ティアの 差の つけ方（スキンの ★の ように 上ほど 足す）：
+//   ランク 0〜2（いまの 部屋・屋上・倉庫・和室・前線基地）＝写真の 質感（色と 凹凸）だけ。lounge-room.html の buildShell（2026-11-30・M-069）
 //   ランク 3 廃墟＝質感（コンクリート・こけ・葉）＋光の すじと ほこり／4 夜景＝質感（大理石・木）＋あたたかい 光の 輪・光の つぶ
 //   5 海＝質感（大理石・チーク）＋日の 光の 輪・うすい カーテン・ガラスの 玉・光の つぶ／6 VIP＝質感（大理石・モザイク・革・たて溝）＋光る 水・泡の 柱・のぼる 光の つぶ・青い 光
 // 部屋を 足す：LUX に { name, pad, cx, cz, light, bg(w, h, night), build(c) } を 1 つ・move.js に ランクと 間取りを 1 つ
@@ -24,7 +25,8 @@ const gloss = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughne
 const texM = (t, rx, ry, o = {}, ns = 0.6) => { const r = rep(t, rx, ry); return new THREE.MeshPhysicalMaterial({ map: r.map, normalMap: r.normalMap, normalScale: new THREE.Vector2(ns, ns), roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, ...o }); };
 const texS = (t, rx, ry, o = {}, ns = 1) => { const r = rep(t, rx, ry); return new THREE.MeshStandardMaterial({ map: r.map, normalMap: r.normalMap, normalScale: new THREE.Vector2(ns, ns), roughness: 0.9, ...o }); };
 // 写真の 質感の 材質：読めるまでは 描いた 質感（fb）・読めたら 写真に 入れかえる。o.rough：写真の つやの 強さ（つやの 絵に かける）
-const phM = (name, rx, ry, o = {}, ns = 1, fb = null) => {
+// 低い ランクの 部屋（lounge-room.html の buildShell）も 使う（2026-11-30）
+export const phM =(name, rx, ry, o = {}, ns = 1, fb = null) => {
   const { rough = 1, std = false, ...rest } = o, base = fb ? rep(fb, rx, ry) : {}, M = std ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial;
   const m = new M({ map: base.map || null, normalMap: base.normalMap || null, normalScale: new THREE.Vector2(ns, ns), roughness: rough, metalness: 0, ...rest });
   whenPhoto(name, () => { const p = photo(name, rx, ry); m.map = p.map; m.normalMap = p.normalMap; if (p.roughnessMap) m.roughnessMap = p.roughnessMap; m.needsUpdate = true; });
