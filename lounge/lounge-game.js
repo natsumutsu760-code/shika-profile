@@ -372,7 +372,7 @@ export function tripStart(rec, b, now, seed, check = false, who = null) {
   const S = tripInit(team, d.id, run, seed, { purpose, target, tools, floor, progress: prog, lite: true, medic: fac.medic, stairs: fac.maproom >= MAP_STAIRS, ...(bag ? { items: bag } : {}), ...(intel.length ? { intel } : {}), ...(ship ? { ship } : {}), ...(rfx.rest ? { restUp: rfx.rest } : {}), ...(rfx.meet ? { rareUp: rfx.meet } : {}) });   // 出かけた ときの ようすで 計算する（救護室・地図室も 出かけた ときの Lv）
   for (const id of tools) rec.tools[id]--;   // 道具は 持って いく ときに あずかる（お茶・薬は 使わなかったら 帰りに もどす）
   if (bag) for (const [k, n] of Object.entries(bag)) rec.items[k] -= n;   // 袋も あずかる
-  const t = { uid: newUid(rec, "r"), did: d.id, run, purpose, target, tool, ...(tools.length > 1 ? { tools } : {}), ...(floor ? { floor } : {}), party: [pet.uid, ...mates.map((c) => c.uid)], team, seed, ...(bag ? { bag } : {}), ...(fac.maproom ? { map: fac.maproom } : {}), ...(fac.medic ? { med: fac.medic } : {}), ...(fac.maproom >= MAP_STAIRS ? { st: 1 } : {}), start: now, end: now + Math.round(S.budget * TICK * 1000 * (fast ? FAST.spd : 1)), done: false, calc: true };   // floor は えらんだ ときだけ（画面も 同じ 階で 計算しなおす）
+  const t = { uid: newUid(rec, "r"), did: d.id, run, purpose, target, tool, ...(tools.length > 1 ? { tools } : {}), ...(floor ? { floor } : {}), ...(b.noenc ? { noEnc: 1 } : {}), ...(LOOP_COUNTS.includes(b.loop) ? { lp: b.loop } : {}), party: [pet.uid, ...mates.map((c) => c.uid)], team, seed, ...(bag ? { bag } : {}), ...(fac.maproom ? { map: fac.maproom } : {}), ...(fac.medic ? { med: fac.medic } : {}), ...(fac.maproom >= MAP_STAIRS ? { st: 1 } : {}), start: now, end: now + Math.round(S.budget * TICK * 1000 * (fast ? FAST.spd : 1)), done: false, calc: true };   // floor は えらんだ ときだけ（画面も 同じ 階で 計算しなおす）
   // team：出かけた ときの 戦う 形。出かけて いる あいだも スキルツリー・振り分け・ガンビット・装備・サブツリー・職業は かえられるので（装備と スキルは 鹿さん 2026-11-07「出かけてても装備変更とスキル変更できるようにして周回時は次の周回に反映」）、画面と 中継は これで 計算しなおす（いまの 形だと 門番と ずれる）。かえた 分は つぎの 派遣（周回は つぎの 回の 出発 loopAfter → tripStart）から
   if (ins) { rec.credits -= prem; t.ins = { plan: ins, prem }; sale(rec, "AMB", prem); }   // 保険料は アンバー相互保証・行き先の 費用は キャラバン運送の 売り上げ（株）
   if (fee) { rec.credits -= fee; t.fee = fee; sale(rec, "CRV", fee); }
@@ -393,7 +393,7 @@ export const tripCalc = (sim, max = 1) => tripStep(sim.S, max);
 export function invadeRelay(rec, sim) {
   const v = sim.S && sim.S.inv, t = rec.trips.find((x) => x.uid === sim.uid), lead = v && sim.S.team[v.who];
   if (!v || !v.done || !t || !lead) return null;
-  return { kind: "inv", A: { ...lead.c, owner: rec.name || "" }, B: invaderFighter(v), seed: v.seed, did: t.did, caught: !!v.caught };
+  return { kind: "inv", A: { ...lead.c, owner: rec.name || "", ...(!lead.c.species && lead.c.tree ? { mon: 1 } : {}) }, B: { ...invaderFighter(v), mon: 1, tree: v.tree }, seed: v.seed, did: t.did, caught: !!v.caught };   // mon と tree：帯の 部品（battle-view.js）が 侵入者を その モンスターの ドット絵で 描く（foeOf は tree を 返さない。2026-12-01 鹿さん「侵入は帯での戦闘でモンスターの絵が使われない不具合を治してください。」。前は ペットの 3D に なって いた）
 }
 export function tripDone(rec, sim) {
   const t = rec.trips.find((x) => x.uid === sim.uid && x.calc);
@@ -503,16 +503,17 @@ const emptySum = () => ({ n: 0, exp: 0, up: 0, credits: 0, snacks: 0, resource: 
 // 出発した ときに：周回を えらんで いれば はじめる（えらんで いなければ 前の 周回は おわり）
 export function loopNew(rec, b, now) {
   const t = rec.trips.find((x) => !x.done);
-  rec.loop = t && LOOP_COUNTS.includes(b.loop) ? { on: true, max: b.loop, n: 1, cfg: { did: t.did, run: t.run, purpose: t.purpose, target: t.target, tool: t.tool, ...(t.tools ? { tools: t.tools } : {}), floor: t.floor || 0, pet: t.party[0], ...(t.ins ? { ins: t.ins.plan } : {}), ...(t.intel ? { intel: t.intel } : {}), ...(t.ship ? { ship: t.ship } : {}), ...(t.fast ? { fast: true } : {}) }, sum: emptySum(), stop: null, at: now } : null;
+  rec.loop = t && LOOP_COUNTS.includes(b.loop) ? { on: true, max: b.loop, n: 1, cfg: { did: t.did, run: t.run, purpose: t.purpose, target: t.target, tool: t.tool, ...(t.tools ? { tools: t.tools } : {}), floor: t.floor || 0, pet: t.party[0], ...(t.ins ? { ins: t.ins.plan } : {}), ...(t.intel ? { intel: t.intel } : {}), ...(t.ship ? { ship: t.ship } : {}), ...(t.fast ? { fast: true } : {}), ...(t.noEnc ? { noenc: true } : {}) }, sum: emptySum(), stop: null, at: now } : null;
 }
 // 周回の ボタン：on で はじめる（出かけて いる 派遣を 1 回めに）・off で 止める（いまの 派遣が 帰ったら おわり）
 export function loopSet(rec, b, now) {
-  if (!b.on) { if (rec.loop) { rec.loop.on = false; rec.loop.stop = "off"; } return { ok: true }; }
+  if (!b.on) { if (rec.loop) { rec.loop.on = false; rec.loop.stop = "off"; } const t0 = rec.trips.find((x) => !x.done); if (t0) delete t0.lp; return { ok: true }; }   // 止めたら 帰って きた あとの 出撃の 設定も 周回 なしに（2026-12-01）
   if (!LOOP_COUNTS.includes(b.count)) return { ok: false, why: "回数を えらんで" };
   const t = rec.trips.find((x) => !x.done);
   if (!t) return { ok: false, why: "出発する ときに えらんで" };
   const sum = rec.loop && rec.loop.sum && rec.loop.sum.n ? rec.loop.sum : emptySum();   // まだ 見て いない まとめは のこす。回して いる 途中に 回数だけ かえる ときは 何回めかも のこす
-  rec.loop = { on: true, max: b.count, n: rec.loop && rec.loop.on ? rec.loop.n : 1, cfg: { did: t.did, run: t.run, purpose: t.purpose, target: t.target, tool: t.tool, ...(t.tools ? { tools: t.tools } : {}), floor: t.floor || 0, pet: t.party[0], ...(t.ins ? { ins: t.ins.plan } : {}), ...(t.intel ? { intel: t.intel } : {}), ...(t.ship ? { ship: t.ship } : {}), ...(t.fast ? { fast: true } : {}) }, sum, stop: null, at: now };
+  t.lp = b.count;   // 帰って きた あとの 出撃の 設定も 新しい 回数に（2026-12-01）
+  rec.loop = { on: true, max: b.count, n: rec.loop && rec.loop.on ? rec.loop.n : 1, cfg: { did: t.did, run: t.run, purpose: t.purpose, target: t.target, tool: t.tool, ...(t.tools ? { tools: t.tools } : {}), floor: t.floor || 0, pet: t.party[0], ...(t.ins ? { ins: t.ins.plan } : {}), ...(t.intel ? { intel: t.intel } : {}), ...(t.ship ? { ship: t.ship } : {}), ...(t.fast ? { fast: true } : {}), ...(t.noEnc ? { noenc: true } : {}) }, sum, stop: null, at: now };
   return { ok: true };
 }
 // まとめを 見た（止まって いれば 周回の 記録も 消す）
@@ -524,7 +525,7 @@ export function loopAfter(rec, g, r, now, seed) {
   S.mats += g.materials.reduce((a, m) => a + m.n, 0); S.equip += g.equip.length; S.sold = (S.sold || 0) + (r.sold ? r.sold.n : 0); S.caught += g.captured.length; S.wipes += g.reason === "wipe" ? 1 : 0; S.boxed += r.boxed || 0;
   if (r.boxed) { L.on = false; L.stop = "full"; return null; }   // 倉庫が いっぱい（日が たつと 消える あずかり箱に 入れつづけない）
   if (L.max && L.n >= L.max) { L.on = false; L.stop = "count"; return null; }
-  const tools = (L.cfg.tools || (L.cfg.tool ? [L.cfg.tool] : [])).filter((id) => rec.tools[id] > 0), body = { ...L.cfg, tool: undefined, tools }, who = L.cfg.pet || null;   // 切れた 道具は 持たずに つづける   // いまの 子を かえても、周回は 出かけた 子で つづける
+  const tools = (L.cfg.tools || (L.cfg.tool ? [L.cfg.tool] : [])).filter((id) => rec.tools[id] > 0), body = { ...L.cfg, tool: undefined, tools, loop: L.max }, who = L.cfg.pet || null;   // 切れた 道具は 持たずに つづける   // いまの 子を かえても、周回は 出かけた 子で つづける
   const chk = tripStart(rec, body, now, seed, true, who);
   if (!chk.ok) { L.on = false; L.stop = chk.why; return null; }
   const s = tripStart(rec, body, now, seed, false, who);

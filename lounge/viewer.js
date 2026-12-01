@@ -313,7 +313,7 @@ export class Viewer {
 
   // ---------- 派遣先の 戦い（⑤）：出発の あとに 同じ 行き先の ほかの 人と たまに 出会う。答え：{ view（画面へ）, earn（帳簿へ） } か null ----------
   async encounter(rec, t, now) {
-    if (!t || !this.env.MARKET || !encReady(rec, jstDay(now))) return null;
+    if (!t || t.noEnc || !this.env.MARKET || !encReady(rec, jstDay(now))) return null;   // 遭遇戦を しない 設定（2026-12-01 鹿さんの カード）：自分から 出会わない
     const me = arenaFighter(rec); if (!me || t.party[0] !== rec.pets[0].uid) return null;
     const gate = await this.env.DB.get("gate", "json"); if (hidden(gate, rec.id)) return null;   // 入れない 人は 出会わない（BAN の 前から つづく 周回でも 帯に 出さない）
     let list = null; try { list = (await (await this.lounge().fetch("https://lounge/relay")).json()).list; } catch (e) { return null; }

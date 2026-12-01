@@ -12,6 +12,7 @@ export const WORDS = {
   "先送り # 回": "Ship ahead ×#", "早足": "Quick march", "派遣の まんなかで 素材を # こ 倉庫へ": "Halfway through, # materials go to storage", "派遣の #/# と #/# で 素材を # こずつ 倉庫へ": "At 1/3 and 2/3 of the trip, #5 materials each go to storage",
   "先送り：拾った 素材を 途中で 倉庫へ": "Ship ahead: send materials to storage mid-trip", "力つきても のこる": "kept even if you collapse", "早足：# 割 早く 帰る": "Quick march: back #0% sooner",
   "侵入の 気配：あり（Lv#）": "Intruder sense: yes (Lv#)", "侵入の 気配：なし": "Intruder sense: none",
+  "遭遇戦": "Encounters", "する": "On", "ほかの 人の ペットと 出会わない": "You won't meet other players' pets", "出発の ときに ほかの 人の ペットと 出会う ことが ある": "You may meet another player's pet when you set out",   // 遭遇戦を しない 設定（2026-12-01）
   "保険": "Insurance", "なし": "None", "ふつう": "Basic", "手厚い": "Full", "力つきると 集めた 素材を ぜんぶ 失う": "If you collapse, you lose all the materials you gathered", "手厚い 保険は ミネルバの 店で 開く": "Full insurance unlocks at Minerva's shop",
   // 島（ビサイ諸島）
   "マッサラ島": "Massara Island", "ビサイ諸島": "Bisai Isles", "ニライ村": "Nirai Village", "島": "Island", "隠れ家に 無線機を 作ると 行ける": "Build a Radio in your hideout to go here",

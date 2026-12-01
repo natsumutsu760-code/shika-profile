@@ -178,7 +178,7 @@ export const arenaMine = (A) => ({ left: { duels: DUEL.perDay - A.n, paid: DUEL.
 // 出発の ときに：中継（Lounge の /relay）の 派遣中の 人から、同じ 行き先の ほかの 人を さがす。いれば 3 割で 出会う
 export function encReady(rec, day) { const E = (rec.enc ||= { day: -1, n: 0 }); if (E.day !== day) Object.assign(E, { day, n: 0 }); return E.n < ENC.perDay; }
 export function encPick(list, myId, did, R, gate) {
-  const c = (list || []).filter((e) => e && e.id !== myId && e.did === did && Array.isArray(e.party) && e.party[0] && e.party[0].stats && !hidden(gate, e.id));
+  const c = (list || []).filter((e) => e && e.id !== myId && e.did === did && Array.isArray(e.party) && e.party[0] && e.party[0].stats && !e.noEnc && !hidden(gate, e.id));   // 遭遇戦を しない 設定の 人は ほかの 人からも 出会われない（2026-12-01 鹿さんの カード）
   if (!c.length || R() >= ENC.chance) return null;
   return c[Math.floor(R() * c.length)];
 }

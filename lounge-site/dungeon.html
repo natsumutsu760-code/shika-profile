@@ -487,6 +487,16 @@ const GO = (TRIP && (ME.pets || []).find((p) => p.uid === TRIP.party[0])) || MP;
 const GO_IMG = GO === MP ? PET_IMG : petInfo(GO).img;
 const VR_IMG = GO && GO.qid === "nemu" ? IMG + "nemu-vr.png" : GO_IMG;   // ゴーグルを つけた 絵（いまは ネムだけ）
 const LAST = (ME.trips || []).at(-1) || null;   // 前の 冒険の 行き先・時間を はじめに えらんで おく
+// 帰って きた あとも 前の 出撃の 設定を ぜんぶ のこす（2026-12-01 鹿さんの カード「ぜんぶ残す」）
+//   〔C〕アドレスに 印 s が ない とき（設定なしで 開いた・うけとった あとの「もう一度 出発」・素材の 窓からの 道）は、足りない 設定だけ 前の 派遣の 記録から うめて 印 s を 付ける。
+//   設定を かえると 印が アドレスに 残るので、外した 設定は もどらない。持って いない 道具・行けない 階・いない 敵・開いて いない 手厚い 保険は、いつもの 決め方（opts・prepIns）で はぶく。料金は 出発を 押した ときに いつもどおり
+if (LAST && !TRIP && !q.has("s")) {
+  const put = (k, v) => { if (!q.has(k) && v != null && v !== "" && v !== 0 && v !== false) q.set(k, String(v)); };
+  put("pu", LAST.purpose !== "explore" ? LAST.purpose : null); put("tg", LAST.target); put("tool", (LAST.tools || (LAST.tool ? [LAST.tool] : [])).join(",")); put("fl", LAST.floor);
+  put("ins", LAST.ins && LAST.ins.plan); put("intel", (LAST.intel || []).join(",")); put("ship", LAST.ship); put("fast", LAST.fast ? 1 : null); put("noenc", LAST.noEnc ? 1 : null);
+  if (LAST.lp != null && !q.has("loop")) q.set("loop", String(LAST.lp));
+  q.set("s", "1"); history.replaceState(null, "", "?" + q.toString());
+}
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const stars = (n) => `<span class="stars r${n}" aria-label="★${n}">${"★".repeat(n)}</span>`;
 const baseName = (id) => baseOf(id)?.name || id;
@@ -725,6 +735,13 @@ function insHtml(d) {
   return `<div class="ins" role="group" aria-label="保険">保険<div class="lcnt">${plans.map(([k, t]) => `<button data-ins="${k}" aria-pressed="${cur === k}">${t}</button>`).join("")}</div>
     <span class="why">${cur ? `保険料 ${gPrice(insPrice(d, cur, PERKS()), "harmonia")} クレジット・力つきても 素材の ${cur === 2 ? "ぜんぶ" : "半分"}が ${cur === 2 ? "30 分" : "2 時間"} あとに 届く` : "力つきると 集めた 素材を ぜんぶ 失う"}</span></div>`;
 }
+// 遭遇戦（⑤ 派遣先で ばったり）を しない 設定（2026-12-01 鹿さんの カード「派遣先の遭遇戦」）：しない ときは 自分から 出会わず、ほかの 人からも 出会われない（遭遇戦の クレジットも 入らない）。noenc=1
+const prepNoEnc = () => q.get("noenc") === "1";
+function encHtml() {
+  const off = prepNoEnc();
+  return `<div class="ins" role="group" aria-label="遭遇戦">遭遇戦<div class="lcnt"><button data-enc="1" aria-pressed="${!off}">する</button><button data-enc="0" aria-pressed="${off}">しない</button></div>
+    <span class="why">${off ? "ほかの 人の ペットと 出会わない" : "出発の ときに ほかの 人の ペットと 出会う ことが ある"}</span></div>`;
+}
 // 情報屋（ヨル・NOX）と 運び屋（CRV）：出発の ときに 買う（2026-11-11 鹿さん「8つの仕組み…作り実装してください」）。えらんだ 物は アドレスに のこす（intel=sense,stop・ship=1・fast=1）
 const prepIntel = () => (q.get("intel") || "").split(",").filter((k) => INTEL[k]);
 const prepShip = () => Math.min(SHIP.max, Math.max(0, parseInt(q.get("ship") || "0", 10) || 0));
@@ -817,6 +834,7 @@ function renderPrep() {
       <div class="outlook" style="--ec:${ec}"><span class="lab">見通し</span><p>${metric}</p><p class="w"><i class="bar"><b style="width:${Math.round(o.wipe * 100)}%"></b></i>力つきる <b>${Math.round(o.wipe * 100)}%</b><small>${word}</small></p></div>
       ${fullHtml(d)}
       ${insHtml(d)}
+      ${encHtml()}
       ${svcHtml(d)}
       ${loopHtml("prep")}
       <button class="jelly sky go" data-go="play"><svg viewBox="0 0 30 18" aria-hidden="true"><rect x="1" y="2" width="28" height="14" rx="6" fill="#fff"/><rect x="4" y="5" width="22" height="8" rx="3" fill="#1B2340"/><circle cx="23" cy="7" r="1.3" fill="#52F2A0"/></svg>ゴーグルをつけて出発${[tripCost(d) ? `玉 ${tripCost(d).toLocaleString("ja-JP")}` : "", prepLoop() !== null ? `周回 ${loopName(prepLoop())}` : ""].filter(Boolean).map((x, i, a) => (i ? "・" : "（") + x + (i === a.length - 1 ? "）" : "")).join("")}</button>${tripCost(d) && prepLoop() !== null ? `<p class="gowhy">周回は 1 回ごとに 玉 ${tripCost(d).toLocaleString("ja-JP")}（足りなく なったら 止まる）</p>` : ""}<p class="why" id="goWhy"></p>
@@ -982,6 +1000,7 @@ function bind() {
   on("[data-intel]", (b) => { const k = b.dataset.intel, cur = prepIntel(), I = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur.filter((x) => !((k === "call" && x === "stop") || (k === "stop" && x === "call"))), k];   // 呼び寄せと 阻止は どちらか
     if (I.length) q.set("intel", I.join(",")); else q.delete("intel"); location.search = q.toString(); });
   on("[data-ship]", (b) => { if (prepShip() === +b.dataset.ship) q.delete("ship"); else q.set("ship", b.dataset.ship); location.search = q.toString(); });
+  on("[data-enc]", (b) => { if (b.dataset.enc === "0") q.set("noenc", "1"); else q.delete("noenc"); location.search = q.toString(); });
   on("[data-fast]", () => { if (prepFast()) q.delete("fast"); else q.set("fast", "1"); location.search = q.toString(); });
   on("[data-step]", (b) => { if (b.dataset.step) q.set("step", b.dataset.step); else q.delete("step"); location.search = q.toString(); });
   // 職業：えらぶと 右（スマホは 下）の くわしい所が かわる
@@ -993,7 +1012,7 @@ function bind() {
   // 出発：門番が 行き先・時間・目的・道具を たしかめて、道のりを 1 回 計算する
   on("[data-go]", async (b) => {
     const { did, rk, pu, tg, tools, fl } = opts(), html = b.innerHTML;
-    const r = await busy(b, () => act("trip.start", { did, run: rk, purpose: pu, target: tg, tools, floor: fl || undefined, loop: prepLoop() ?? undefined, ins: prepIns() || undefined, intel: prepIntel().length ? prepIntel() : undefined, ship: prepShip() || undefined, fast: prepFast() || undefined }), "出発して います…");
+    const r = await busy(b, () => act("trip.start", { did, run: rk, purpose: pu, target: tg, tools, floor: fl || undefined, loop: prepLoop() ?? undefined, ins: prepIns() || undefined, intel: prepIntel().length ? prepIntel() : undefined, ship: prepShip() || undefined, fast: prepFast() || undefined, noenc: prepNoEnc() || undefined }), "出発して います…");
     if (r.ok) { if (r.enc) try { sessionStorage.setItem("ml-enc", JSON.stringify({ name: r.enc.foe.name, pet: r.enc.foe.pet, win: r.enc.win, credits: r.enc.credits, res: r.enc.res })); } catch (e) {} location.href = location.pathname; return; }   // 派遣先で ばったり（⑤）：読みなおした あとで 知らせる
     b.innerHTML = html; document.getElementById("goWhy").textContent = r.why || "出発できませんでした";
   });
