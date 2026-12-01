@@ -10,6 +10,7 @@
 //    〔C〕期限 6 時間・募集は 1 人 1 つ まで・同じ 人は 同じ 募集に 1 体・掲示板に 出すのは 新しい 30 こ・手伝いの ごほうびは 1 人 1 日 3 回まで（"tdh:d:<id>:<日>"）
 import { HELP, rewardOf } from "./td-numbers.js";
 import { ensureTd, tdOpen, tdAct } from "./lounge-td.js";
+import { lkAwayOf } from "./lounge-game.js";   // 個人ロッカーの 派遣に 出て いる 子は 送れない（2026-12-01）
 
 const res = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
 const NOCONN = "いまは 助けを よぶ 掲示板に つながらない";
@@ -51,6 +52,7 @@ export async function tdhAct(v, rec, b, now) {
     if (!c || !c.tree) return { ok: false, why: "送る 子を えらんで" };
     if ((T.dead || []).includes(c.uid)) return { ok: false, why: "その 子は 復活待ち" };
     if (lentOf(T)[c.uid]) return { ok: false, why: "その 子は ほかの 募集に 行って いる" };
+    if (lkAwayOf(rec, c.uid)) return { ok: false, why: "その 子は 個人ロッカーの 派遣に 出て いる（帰って から）" };
     if (typeof b.pid !== "string" || b.pid.startsWith(rec.id + ":")) return { ok: false, why: "ほかの 人の 募集を えらんで" };
     const snap = { uid: c.uid, tree: c.tree, lv: c.lv | 0, name: c.name || "", type: c.type || null, ...(c.tdMix ? { tdMix: c.tdMix } : {}) };   // tdMix：まざった 子の 絵（2026-11-18）
     let j; try { j = await ask(v, "send", { pid: b.pid, by: rec.id, name: rec.name || "", c: snap }); } catch (x) { return { ok: false, why: NOCONN }; }

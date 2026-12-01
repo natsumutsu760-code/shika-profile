@@ -222,6 +222,38 @@ ST.bzvault = function bzvault(g, lv, fx) {
   lamp(g, "#BFE8FF", [0, 0.6, 0.9, 1.1, 1.3][lv], 0, 2.3, 0.9);
 };
 
+// 個人ロッカー（2026-12-01。なかまを 派遣に 送る 枠）：金ぞくの 2 段の ロッカー。**扉の 数 ＝ 枠の 数**（lv は 段ではなく 本当の Lv 1〜9。hideout-room.html が わたす）
+// 扉ごとに 空気穴・番号の ふだ・取っ手。1 枠に なかま 2 体（Lv4）から 前に 木の ベンチ・3 体（Lv5）から 上に かばん・Lv7 から 番号が 光る・Lv9 で 上に 光る 帯
+ST.locker = function locker(g, lv, fx) {
+  if (!lv) return empty(g, 1.7, 0.9);
+  const SL = [0, 1, 2, 3, 3, 3, 4, 5, 6, 7][Math.min(9, lv)], cols = Math.max(1, Math.ceil(SL / 2)), W = 0.36, H = 0.92, x0 = -((cols - 1) * W) / 2;
+  const body = "#4F5F9E", door = "#6C7FC4", dark = "#1E2238";
+  box(g, cols * W + 0.06, 0.1, 0.5, dark, 0, 0, 0);   // 台
+  for (let c = 0; c < cols; c++) {
+    const x = x0 + c * W;
+    box(g, W - 0.02, H * 2 + 0.06, 0.46, body, x, 0.1, -0.02);   // 箱
+    for (let r = 0; r < 2; r++) {
+      const k = c * 2 + (1 - r), y = 0.14 + r * (H + 0.02), live = k < SL;   // k：枠の 番号（左の 上から）。枠より 多い 扉（7 枠の 8 まいめ）は 色を 落とす
+      box(g, W - 0.08, H - 0.04, 0.02, live ? door : "#3A4266", x, y, 0.22);
+      for (let v = 0; v < 3; v++) box(g, W - 0.18, 0.018, 0.022, dark, x, y + H - 0.2 - v * 0.05, 0.225);   // 空気穴
+      if (live) {
+        const plate = box(g, 0.1, 0.06, 0.022, lv >= 7 ? glow("#DDE6FF", 1.4) : "#D9DEEA", x - 0.08, y + H - 0.4, 0.226);   // 番号の ふだ
+        if (lv >= 7 && k % 3 === 0) fx.push({ flicker: plate });
+        box(g, 0.03, 0.12, 0.03, "#C9CED8", x + 0.11, y + 0.36, 0.235);   // 取っ手
+      }
+    }
+  }
+  box(g, cols * W + 0.06, 0.05, 0.52, dark, 0, H * 2 + 0.16, 0);   // 天板
+  if (lv >= 4) {   // 木の ベンチ（なかまが 2 体 から）
+    box(g, cols * W - 0.1, 0.07, 0.3, "#A9784A", 0, 0.42, 0.62); [-1, 1].forEach((i) => box(g, 0.06, 0.42, 0.24, "#6B4A2E", (i * (cols * W - 0.3)) / 2, 0, 0.62));
+  }
+  if (lv >= 5) {   // かばん（なかまが 3 体）：上に のせた ダッフルバッグ
+    [["#C8553D", -0.25], ["#3F8E6A", 0.2]].slice(0, cols > 1 ? 2 : 1).forEach(([c, x]) => { const b = cyl(g, 0.11, 0.11, 0.42, c, x * (cols > 1 ? 1 : 0), H * 2 + 0.32, 0, 10); b.rotation.z = Math.PI / 2; });
+  }
+  if (lv >= 9) box(g, cols * W - 0.06, 0.06, 0.02, glow("#8EA2FF", 1.8), 0, H * 2 + 0.12, 0.26);   // 光る 帯（いちばん 上の Lv）
+  lamp(g, "#C8D2FF", lv >= 7 ? 0.9 : 0.5, 0, 2.3, 0.9);
+};
+
 // 置き場所：左の かべ（作業台・おやつ工房）、奥の かべ（研究所・地図室・救護室）、右（トレーニング室・倉庫）。はしごは 手前
 const PLACE = {
   bench: { x: 0.9, z: 3.2, r: Math.PI / 2 }, snack: { x: 0.9, z: 7.2, r: Math.PI / 2 },
@@ -232,6 +264,7 @@ const PLACE = {
   sawmill: { x: 9.2, z: -4.6, r: 0, dig: 1 },   // 製材所（2026-11-11）：掘った 区画①の 右奥   // 坑道（③。畑は 2026-11-03 に 消した）
   radio: { x: 0.75, z: 5.2, r: Math.PI / 2 },   // 無線機：左の かべ（作業台と おやつ工房の あいだ）
   bzvault: { x: 10.9, z: 6.4, r: 0 },   // サンプル保管庫（2026-11-27）：右の はし（トレーニング室と 倉庫の あいだ。手前向き）。ボーダーゾーンが 開くまで 置かない（lv.off）
+  locker: { x: 0.75, z: 9.18, r: Math.PI / 2 },   // 個人ロッカー（2026-12-01）：左手前の すみ（おやつ工房の 手前。右向き）。はしごの 右は 倉庫の 棚が 段 4 で のびるので あけて おく。ボーダーゾーンが 開くまで 置かない
 };
 // ゲームに 出て いる 施設だけ 置く（ビサイ諸島が 出る まで〈ISLAND_OPEN = 1〉は 無線機が FACILITIES に ないので 置かない・ふだも 出ない）
 export const SPOTS = Object.fromEntries(Object.entries(PLACE).filter(([id]) => FACILITIES.some((f) => f.id === id)));

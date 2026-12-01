@@ -59,6 +59,7 @@ const ME = all !== null && /^[0-3]$/.test(all) ? null : await me();
 // 施設の 作り直し（2026-11-03）：Lv1〜100。見た目は 段（Lv1・20・50・80 で 1〜4）。地下の 拡張は なくした ので、奥の 区画（工房・坑道）も はじめから 見える
 const RAW = ME ? Object.fromEntries(Object.keys(SPOTS).map((k) => [k, ((ME.hideout || {})[k]) || 0])) : null;
 const LV = RAW ? Object.fromEntries(Object.keys(SPOTS).map((k) => [k, band(RAW[k])])) : Object.fromEntries(Object.keys(SPOTS).map((k) => [k, +all]));
+if ("locker" in LV) LV.locker = RAW ? RAW.locker : /^[0-9]$/.test(q.get("locker") || "") ? +q.get("locker") : LV.locker;   // 個人ロッカー（Lv9 まで）は 段ではなく 本当の Lv（扉の 数 ＝ 枠の 数）。見くらべは ?locker=0〜9
 LV.dig = Math.max(0, ...Object.values(SPOTS).map((sp) => sp.dig || 0));   // 区画は はじめから ぜんぶ（まだ ない 施設は 空き地）
 LV.off = ME ? FACILITIES.filter((f) => f.bz && !RAW[f.id] && (((ME.hideout || {}).radio) || 0) < 2).map((f) => f.id) : [];   // ボーダーゾーン専用（サンプル保管庫）は 無線機 Lv2 まで 置かない
 const AREA = areaOf(LV.dig), HERE = Object.keys(SPOTS).filter((id) => (SPOTS[id].dig || 0) <= (LV.dig || 0) && !LV.off.includes(id));   // 掘った 区画の 施設だけ

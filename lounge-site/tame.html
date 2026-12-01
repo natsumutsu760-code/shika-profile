@@ -259,7 +259,7 @@ S.fz = FZ0();
 // 門番の 記録を 画面の 形に（パーティの 子は となりの部屋に 出さない）
 function load(m) {
   ME = m;
-  const away = new Set((m.trips || []).filter((t) => !t.done).flatMap((t) => t.party || []));   // 出かけて いる 子（配合・スキルは 帰ってから）
+  const away = new Set([...(m.trips || []), ...(((m.lk && m.lk.s) || []).flatMap((S) => S.trips || []))].filter((t) => !t.done).flatMap((t) => t.party || []));   // 出かけて いる 子（配合・スキルは 帰ってから）。個人ロッカーの 派遣も（2026-12-01）
   const tamed = (m.tamed || []).map((c) => ({ ...c, from: fromOf(c.tree), lab: (m.lab || []).includes(c.tree), eq: Object.values(c.equip || {}).filter(Boolean).length, away: away.has(c.uid), inParty: (m.party || []).includes(c.uid) }));
   S.labs = m.lab || []; S.labLv = facLv(m, "lab"); S.labOff = labOff(S.labLv); S.labQ = m.labQ || []; S.snacks = m.snacks || 0; S.s3 = ((m.deeplink && m.deeplink.items) || {}).snack3 || 0; S.known = !!(m.wallet && m.wallet.known); S.balls = S.known ? m.wallet.balls : 0; S.res = S.known ? m.wallet.res : 0;
   S.party = [0, 1].map((i) => tamed.find((c) => c.uid === (m.party || [])[i]) || null);

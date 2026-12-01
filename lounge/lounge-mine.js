@@ -2,7 +2,7 @@
 // 受付：mine.set {uid, on}・mine.collect・mine.use {item}。記録：rec.mine = { on: [{ uid, at }], pickaxe?, lamp? }
 // 前は 隠れ家の 畑（farm.*）も ここに あったが、2026-11-03 に 消して 新しい 農園（lounge-farmv.js）に まとめた（鹿さんの 決め）
 import { mineSlots, mineHours, mineRate, mineDig, MINE_BOOST, boostH, mineCount, mineExact, facLv, upkeep } from "./game.js";
-import { give, payUpkeep } from "./lounge-game.js";
+import { give, payUpkeep, awayOf } from "./lounge-game.js";
 
 const H = 3600 * 1000;
 export function ensureMine(rec) { rec.mine ||= { on: [] }; return rec; }
@@ -53,7 +53,7 @@ export function mineSet(rec, b, R, now = Date.now()) {
   if (!c) return { ok: false, why: "その 子は いない" };
   if (w) return { ok: false, why: "もう 掘って いる" };
   if (rec.party.includes(c.uid)) return { ok: false, why: "パーティの 子は 掘れない（部屋に もどすと 掘れる）" };
-  if (rec.trips.some((t) => !t.done && t.party.includes(c.uid))) return { ok: false, why: "いまは 出かけて いる" };
+  if (awayOf(rec, c.uid)) return { ok: false, why: "いまは 出かけて いる" };   // 個人ロッカーの 派遣も（2026-12-01）
   if (M.on.length >= mineSlots(lv)) return { ok: false, why: "掘る 場所が いっぱい（坑道の Lv で ふえる）" };
   M.on.push({ uid: c.uid, at: now });
   return { ok: true };

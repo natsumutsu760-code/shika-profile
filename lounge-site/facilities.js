@@ -19,6 +19,14 @@ export const FAC_MAX = 100;
 export const BAND_AT = [1, 20, 50, 80];
 export const band = (lv) => BAND_AT.filter((x) => (lv || 0) >= x).length;   // 0〜4（前の Lv に あたる 段）
 export const NO_RADIO_MAX = 40;   // 無線機が ない ときに 上げられる Lv
+// 個人ロッカー：Lv ごとの 枠・1 枠の なかま・資材 3 しゅるいの 数・クレジット（ぜんぶ 鹿さんの カード 2・3。docs/mono-link-locker.md）
+export const LOCKER = [null,
+  { slots: 1, mates: 1, n: 10, credits: 5000 }, { slots: 2, mates: 1, n: 25, credits: 20000 }, { slots: 3, mates: 1, n: 50, credits: 50000 },
+  { slots: 3, mates: 2, n: 80, credits: 100000 }, { slots: 3, mates: 3, n: 120, credits: 200000 }, { slots: 4, mates: 3, n: 170, credits: 350000 },
+  { slots: 5, mates: 3, n: 230, credits: 550000 }, { slots: 6, mates: 3, n: 300, credits: 800000 }, { slots: 7, mates: 3, n: 400, credits: 1200000 }];
+export const LOCKER_MAX = LOCKER.length - 1;   // 9
+export const lockerSlots = (lv) => (LOCKER[Math.min(LOCKER_MAX, Math.max(0, Math.floor(lv || 0)))] || { slots: 0 }).slots;
+export const lockerMates = (lv) => (LOCKER[Math.min(LOCKER_MAX, Math.max(0, Math.floor(lv || 0)))] || { mates: 0 }).mates;
 
 // kind：make（作る たびに 維持費。いまは 研究所だけ）・tool（作る 施設で 維持費 なし・つまみ なし）・trip（派遣ごと）・mine（うけとる たび）・keep（維持費 なし）・radio（島ごとに 1 段）
 const ALL = [
@@ -36,6 +44,9 @@ const ALL = [
   { id: "radio", kind: "radio", name: "無線機", isle: 2, max: 1, text: "島の 電波を ひろって、ほかの 島へ 船を 出す" },   // 段 ＝ 行ける 島。Lv2 で ミカネル島（鹿さんの 決め、2026-11-03。島 3 が 出るまでは 1 段）
   // サンプル保管庫（2026-11-27 鹿さんの カード「隠れ家の施設」「サンプル保管庫」）：ボーダーゾーン専用の 設備。Lv の 上限は なし（max: Infinity）。ボーダーゾーンに 行ける（無線機 Lv2）まで 出さない（bz）
   { id: "bzvault", kind: "keep", name: "サンプル保管庫", bz: true, max: Infinity, text: "ボーダーゾーンの サンプルを しまう。持てる 数・鑑定・運び屋・保険が よく なる" },
+  // 個人ロッカー（2026-12-01 鹿さん「ボーダーゾーンの資材で作る隠れ家の施設に…個人ロッカーを追加してください。」・カード 4 回。docs/mono-link-locker.md）：
+  // なかまを ふつうの 派遣に 送る 枠。**Lv9 で 止める**（上限を 作らない 決まりの 例外。鹿さんの カード）。ボーダーゾーンが 開くまで 出さない（bz）
+  { id: "locker", kind: "keep", name: "個人ロッカー", bz: true, max: 9, text: "なかまを ふつうの 派遣に 送る 枠。Lv で 枠と 1 枠の なかまが ふえる" },
 ];
 export const FACILITIES_ALL = ALL;
 export const FACILITIES = ALL.filter((f) => (f.isle || 1) <= ISLAND_OPEN);
@@ -84,6 +95,7 @@ export function facFx(id, lv) {
     case "armory": return `装備 ${equipCapOf(lv).toLocaleString("ja-JP")} こ まで`;
     case "mine": return lv ? `${mineSlotsOf(lv)} 体・1 時間に ${mineRateOf(lv).toFixed(1)} こ` : "まだ ない";
     case "sawmill": return lv ? `のこぎり台 ${saws(lv)} 台・時間 −${p(sawOff(lv))}・板 ＋1 枚 ${p(sawMore(lv))}` : "まだ ない";
+    case "locker": return lv ? `枠 ${lockerSlots(lv)} つ・1 枠に なかま ${lockerMates(lv)} 体` : "まだ ない";
     case "bzvault": { const sh = vaultShip(lv); return `サンプル ${vaultSamples(lv)} こ・鑑定 ${vaultAppraise(lv)}・運び屋 素材 ${sh.mats}／サンプル ${sh.samples}・保険 ${durJa(vaultIns(lv, 2 * 3600e3))}`; }
     case "radio": return lv >= 2 ? "ビサイ諸島と ミカネル島へ 行ける・ほかの 施設を Lv41 から 上げられる" : lv ? "ビサイ諸島へ 行ける・ほかの 施設を Lv41 から 上げられる" : "まだ ない";
   }
@@ -129,10 +141,19 @@ const ORE_AT = {}; for (const [at, add] of MINE_ADD) for (const k of Object.keys
 export const barMineLv = (id) => (BAR_ORE[id] ? ORE_AT[BAR_ORE[id]] || 0 : 0);
 // サンプル保管庫の 素材：どこでも・領地の 素材（25 しゅるい）を Lv で まわす。境界の 6 しゅるい（CPUチップ など）は 奥でしか 出ない ので 入れない〔Claude の 案〕
 export const BZ_VAULT_MATS = ["any", "sva", "harmonia", "tcu"].flatMap((k) => BORDER[k].map(([id]) => id));
+// 個人ロッカーの 資材（鹿さんの カード 4「Lv7〜9 は境界の素材も」）：Lv1〜6 は 領地 3 つ（SVA 側・ハルモニア側・TCU 側）から 1 しゅるいずつ（6 Lv で 各領地の 6 しゅるいを 1 回ずつ）。
+// Lv7〜9 は 領地 2 つ ＋ 境界 1 つ。どの 素材を どの Lv にするかは〔Claude の 案〕：境界は 安い 順（裂けた旗布 → 同期盤 → CPUチップ）・領地は SVA と ハルモニア → ハルモニアと TCU → TCU と SVA
+const LOCKER_EDGE = { 7: "torn_flag", 8: "sync_board", 9: "cpu_chip" }, LOCKER_PAIR = { 7: ["sva", "harmonia"], 8: ["harmonia", "tcu"], 9: ["tcu", "sva"] };
+export function lockerMats(L) {
+  const T = (k, i) => BORDER[k][((i % BORDER[k].length) + BORDER[k].length) % BORDER[k].length][0];
+  const ids = L <= 6 ? [T("sva", L - 1), T("harmonia", L + 1), T("tcu", L + 3)] : [...LOCKER_PAIR[L].map((k, j) => T(k, L - 1 + j * 2)), LOCKER_EDGE[L]];
+  return ids.map((id) => [id, LOCKER[L].n]);
+}
 export function buildNeed(id, L) {
   const fi = Math.max(0, ALL.findIndex((f) => f.id === id)), T = TIERS[Math.max(0, tierOf(L))];
   if (id === "radio" && L >= 2) return { credits: 20000, ms: buildMs(50), mats: [["silver_bar", 8], ["thunderstone", 12], ["windorb", 2]] };   // 無線機 Lv2（ミカネル島へ。Claude の 案：ビサイ諸島の 雷の石と 風のオーブ・銀の延べ棒。金の延べ棒は 施設の Lv61〜 だけの 決まりなので 使わない）
   if (id === "radio") return { credits: 5000, ms: buildMs(10), mats: [["iron_bar", 4], ["crystalbit", 6]] };   // 無線機（島 2 へ。前の いる 物を 延べ棒に）
+  if (id === "locker") return LOCKER[L] ? { credits: LOCKER[L].credits, ms: buildMs(L), mats: lockerMats(L) } : null;   // 個人ロッカー：クレジットと 資材は 鹿さんの 表・時間は ほかの 施設と 同じ 式（カード 4）
   if (id === "bzvault") {   // サンプル保管庫：クレジットと 時間は ほかと 同じ 式・素材は ボーダーゾーンの 素材 2 しゅるいを 4 ＋ 0.4L こずつ（鹿さんの カード。Lv で 入れかえ）
     const B = BZ_VAULT_MATS, a = B[L % B.length], b = B[(L + Math.floor(B.length / 2)) % B.length], gn = 4 + Math.floor(L * 0.4);
     return { credits: buildCredits(L), ms: buildMs(L), mats: [[a, gn], [b, gn]] };

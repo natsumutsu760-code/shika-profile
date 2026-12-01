@@ -27,7 +27,7 @@ import { FULL_BLOCKS, availOf, slotCost, shapeOf, roomsOf, roomsPer, hallOk } fr
 import { ENEMY_TREES } from "./enemy-trees.js";
 import { ENEMY_MAT, SCRAP, QUALITY } from "./materials.js";
 import { speciesOf, RANKS, famOf } from "./fusion.js";
-import { levelUp, putMats } from "./lounge-game.js";
+import { levelUp, putMats, lkAwayOf } from "./lounge-game.js";
 import { foeOf } from "./dungeon-sim.js";
 import { SNACK_NEED } from "./dungeons.js";
 import { sexOf } from "./monster.js";
@@ -413,6 +413,7 @@ function moveIn(rec, T, b, now) {
   if (!roomKeys(T).includes(key) || T.res[key]) return { ok: false, why: "空き部屋を えらんで" };
   if (stepOf(T.rooms[key]) > marketAt(T.rooms[key])) return { ok: false, why: `家賃が 部屋に 見合わないので 入らない（相場は「${RENT_STEP[marketAt(T.rooms[key])].name}」まで）` };   // 〔C〕
   if (w.uid && (!(rec.tamed || []).some((c) => c.uid === w.uid) || Object.values(T.res).some((r) => r.uid === w.uid))) return { ok: false, why: "その 子は もう 住んで いる" };
+  if (w.uid && lkAwayOf(rec, w.uid)) return { ok: false, why: "その 子は 個人ロッカーの 派遣に 出て いる（帰って から）" };   // 派遣中の 子は 集合住宅に 出せない（2026-12-01。板の くじは かえない）
   T.res[key] = { id: w.id, name: w.name, lv: w.lv, sat: TD_C.satIn, type: w.type, ...(w.uid ? { uid: w.uid } : {}), at: now, wk: w.wk, job: w.job, wd0: w.wd0 || 0, tol: w.tol || 0 };
   T.board = { h: B.h, n: B.n, taken: [...(T.board && T.board.h === B.h ? T.board.taken : []), w.i] };
   log(T, `${w.name} が 入居`, now);

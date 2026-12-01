@@ -30,7 +30,7 @@ export function relayEntry(rec, t) {
 //   文：「★ミシック★ ○○ の ネム が 暗い村 で『暗い村のランタン』を手に入れた！」。mark は 部位の 印（装備の 絵は やめた。鹿さんの 決め 2026-10-28・11-04）
 export function mythicNote(rec, t) {
   if (!t || t.void || !t.got || !t.got.mythic) return null;
-  const b = baseOf(t.got.mythic), d = DUNGEONS_ALL.find((x) => x.id === t.did), pet = rec.pets.find((p) => p.uid === t.party[0]) || rec.pets[0];
+  const b = baseOf(t.got.mythic), d = DUNGEONS_ALL.find((x) => x.id === t.did), pet = rec.pets.find((p) => p.uid === t.party[0]) || (t.lk ? (rec.tamed || []).find((c) => c.uid === t.party[0]) : null) || rec.pets[0];   // lk：個人ロッカーの なかまだけの 派遣は 先頭の なかまの 名前
   if (!b || !d) return null;
   return { id: rec.id, name: rec.name || "", pet: (pet && pet.name) || "", place: d.name, item: b.name, slot: b.slot };
 }

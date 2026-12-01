@@ -3,6 +3,11 @@
 const P = (p, s) => p(s) || s;
 
 export const WORDS = {
+  // 個人ロッカー（なかまだけの 派遣。2026-12-01）
+  "隠れ家に 個人ロッカーを 作ると 送れる": "Build a Personal Locker in the Hideout to send companions", "その 枠は まだ ない": "That slot isn't unlocked yet", "その 枠は もう 出かけて いる": "That slot is already out",
+  "# 枠に なかまは # 体まで": "Up to #2 companions per slot", "まだ なかよしで ない": "Not friends yet", "パーティに いる": "In the party", "ペットと 出かけて いる": "Out with your pet",
+  "ロッカーの 派遣に 出て いる": "Out from the Locker", "坑道で 掘って いる": "Digging in the Mine", "集合住宅に 住んで いる": "Living in the Apartments", "ほかの 人の 集合住宅に 助けに 行って いる": "Helping at someone's Apartments", "個人ロッカーの 派遣に 出て いる（帰って から）": "Out from the Personal Locker (wait until they return)",
+  "その 子は 個人ロッカーの 派遣に 出て いる（帰って から）": "That one is out from the Personal Locker (wait until they return)",
   "まだ 招待が 届いて いない（隠れ家の 無線機を Lv2 に すると、知らない 周波数から 通信が 入る）": "No invitation yet (raise the Hideout radio to Lv2 and a transmission will come in on an unknown frequency)", "招待の 誓約書に サインすると 開く（クローラーの はじまり）": "Opens once you sign the invitation pledge (the start of Crawler)",
   // 装備開発・スフィア（2026-11-04）
   "使う 敵の 素材を えらんで": "Choose an enemy material", "素材の 品質を えらんで": "Choose the material quality", "空いた OP の 枠が ない（素材の OP 抽選は 空いた 枠に だけ）": "No empty OP slot (material draws only fill empty slots)", "工房が まだ ない（隠れ家で 作る）": "No Workshop yet (build it in the Hideout)",

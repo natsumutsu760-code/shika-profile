@@ -148,6 +148,25 @@
   .starline b { font:600 13px/1 var(--num); color:var(--ink); }
   .go { margin-top:14px; width:100%; padding:15px 16px; font-size:16px; display:flex; align-items:center; justify-content:center; gap:10px; }
   .go svg { width:30px; height:18px; }
+  /* ===== 個人ロッカーの 枠の 札・送る なかま（2026-12-01 鹿さんの カード「A 派遣の画面に枠の札」）===== */
+  .lktabs { display:flex; gap:6px; margin:0 0 12px; overflow-x:auto; padding:2px 2px 6px; }
+  .lktabs a { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 14px; border-radius:12px; border:1.5px solid var(--line); background:#fff; color:var(--ink); font:700 13px/1 var(--jp); text-decoration:none; white-space:nowrap; }
+  .lktabs a[aria-current="page"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .lktabs .bd { display:inline-grid; place-items:center; min-width:18px; height:18px; padding:0 5px; border-radius:99px; background:var(--leaf); color:#fff; font:700 12px/1 var(--num); }
+  .lktabs .aw { width:8px; height:8px; border-radius:50%; background:var(--led); box-shadow:0 0 0 3px rgba(82,242,160,.25); }
+  .lkp { margin-top:6px; } .lkp summary { cursor:pointer; font:700 13px/1.3 var(--jp); color:var(--sky); padding:6px 0; }
+  .lkp .flt { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; padding:8px; border-radius:12px; background:var(--space); }
+  .lkp .flt .lb { font:700 12px/1 var(--jp); color:var(--soft); }
+  .lkp .flt button { min-height:32px; border:1.5px solid var(--line); background:#fff; border-radius:99px; padding:4px 10px; font:700 12px/1 var(--jp); color:var(--soft); }
+  .lkp .flt button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .lkl { display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:6px; max-height:264px; overflow:auto; padding:2px; }
+  .lkl button { display:grid; justify-items:center; gap:2px; padding:6px 4px; border-radius:12px; border:1.5px solid var(--line); background:#fff; font:700 12px/1.2 var(--jp); min-width:0; }
+  .lkl button[aria-pressed="true"] { border-color:var(--sky); background:#EAF6FF; box-shadow:inset 0 0 0 1.5px var(--sky); }
+  .lkl button:disabled { opacity:.45; cursor:default; }
+  .lkl img { width:40px; height:40px; image-rendering:pixelated; }
+  .lkl b { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .lkl small { font:600 12px/1 var(--num); color:var(--soft); }
+  .lkbusy { margin:6px 0 0; font:700 12px/1.5 var(--jp); color:var(--soft); }
+  .real .stage img.spr { height:66%; margin-top:14%; image-rendering:pixelated; } .page img.sticker.spr { image-rendering:pixelated; }
 
   /* ===== 出かけている途中 ===== */
   .play { display:grid; grid-template-columns:270px minmax(0, 1fr); gap:16px; align-items:stretch; }
@@ -479,14 +498,21 @@ const foeNm = (f) => (known(f) ? esc(f.name) : "？？？"), foeLv = (f) => (kno
 const eqOf = (x) => Object.keys(SLOTS).map((k) => x.equip && x.equip[k]).filter(Boolean).map((u) => (ME.own.equip || []).find((e) => e.uid === u)).filter(Boolean);
 const PET = MP && MP.build ? { ...MP.build, owner: ME.name } : null;
 const mateOf = (u) => { const c = (ME.tamed || []).find((x) => x.uid === u); return c ? { ...tamedOf(c, c.lv, eqOf(c)), owner: "" } : null; };   // 門番の mateOf と 同じ 形
-const PARTY = PET ? [PET, ...(ME.party || []).map(mateOf).filter(Boolean)] : [];
+// 個人ロッカー（2026-12-01 鹿さんの カード「A 派遣の画面に枠の札」）：冒険の 上に「ペット・枠 1・枠 2…」の 札。?lk=N で その 枠の なかまだけの 派遣
+//   出発・出かけ中・うけとる・周回は ペットと 同じ 画面（記録と 周回を その 枠の 物に かえる）。遭遇戦は なし（カード 2）・侵入は 起きるが 配信の 帯には 出ない（カード 4）
+const LKV = ME.lk || null, LKK = LKV && /^[1-9]$/.test(q.get("lk") || "") && +q.get("lk") <= LKV.slots ? +q.get("lk") : 0, LKS = LKK ? LKV.s[LKK - 1] : null;
+const TRIPS = LKS ? LKS.trips || [] : ME.trips || [], LKBUSY = (LKV && LKV.busy) || {};
+// 送る なかま：アドレスの m（なければ その 枠で 前に 送った 子）。出られない 子は はぶく
+const lkPick = () => (!LKK ? [] : [...new Set((q.has("m") ? q.get("m") : (LKS.m || []).join(",")).split(",").filter((u) => u && (ME.tamed || []).some((c) => c.uid === u) && !LKBUSY[u]))].slice(0, LKV.mates));
+const PARTY = LKK ? lkPick().map(mateOf).filter(Boolean) : PET ? [PET, ...(ME.party || []).map(mateOf).filter(Boolean)] : [];
 const PROG = Object.fromEntries(DUNGEONS.map((x) => [x.id, (ME.explore || {})[x.id] || newProgress()]));
-const TRIP = (ME.trips || []).find((t) => !t.done) || null;   // 出かけて いる・帰って きて まだ うけとって いない
+const TRIP = TRIPS.find((t) => !t.done) || null;   // 出かけて いる・帰って きて まだ うけとって いない（枠を えらんで いれば その 枠）
 const INFO = petInfo(MP), PET_IMG = INFO ? INFO.img : "img/nemu.png";
-const GO = (TRIP && (ME.pets || []).find((p) => p.uid === TRIP.party[0])) || MP;   // 出かけた 子（いまの 子を かえても、派遣は その 子の まま。2026-10-31）
-const GO_IMG = GO === MP ? PET_IMG : petInfo(GO).img;
-const VR_IMG = GO && GO.qid === "nemu" ? IMG + "nemu-vr.png" : GO_IMG;   // ゴーグルを つけた 絵（いまは ネムだけ）
-const LAST = (ME.trips || []).at(-1) || null;   // 前の 冒険の 行き先・時間を はじめに えらんで おく
+const LEAD = LKK ? (ME.tamed || []).find((c) => c.uid === (TRIP ? TRIP.party[0] : lkPick()[0])) || null : null;   // 枠の 先頭の なかま（出かけて いる あいだの 絵と 日記の 名前）
+const GO = LKK ? { name: LEAD ? LEAD.name : "なかま" } : (TRIP && (ME.pets || []).find((p) => p.uid === TRIP.party[0])) || MP;   // 出かけた 子（いまの 子を かえても、派遣は その 子の まま。2026-10-31）
+const GO_IMG = LKK ? (LEAD ? spriteURL(LEAD.tdMix || LEAD.tree) : PET_IMG) : GO === MP ? PET_IMG : petInfo(GO).img;
+const VR_IMG = LKK ? GO_IMG : GO && GO.qid === "nemu" ? IMG + "nemu-vr.png" : GO_IMG;   // ゴーグルを つけた 絵（いまは ネムだけ。なかまは ドット絵）
+const LAST = TRIPS.at(-1) || null;   // 前の 冒険の 行き先・時間を はじめに えらんで おく
 // 帰って きた あとも 前の 出撃の 設定を ぜんぶ のこす（2026-12-01 鹿さんの カード「ぜんぶ残す」）
 //   〔C〕アドレスに 印 s が ない とき（設定なしで 開いた・うけとった あとの「もう一度 出発」・素材の 窓からの 道）は、足りない 設定だけ 前の 派遣の 記録から うめて 印 s を 付ける。
 //   設定を かえると 印が アドレスに 残るので、外した 設定は もどらない。持って いない 道具・行けない 階・いない 敵・開いて いない 手厚い 保険は、いつもの 決め方（opts・prepIns）で はぶく。料金は 出発を 押した ときに いつもどおり
@@ -716,7 +742,7 @@ const opts = () => { const did = DUNGEONS.some((x) => x.id === q.get("d") && sho
   return { did, d, rk: RUNS[q.get("run")] ? q.get("run") : LAST ? LAST.run : "mid", pu, tg: [...d.foes, d.rare].some((f) => f.tree === q.get("tg")) ? q.get("tg") : d.foes[0].tree, tools: [...new Set((q.get("tool") || "").split(",").filter((k) => TOOLS[k] && TOOL_HAVE[k]))].slice(0, TOOL_MAX), fl: Math.min(+q.get("fl") || 0, floorsOpen(did, PROG[did])) }; };   // fl：えらんだ 階（0 は おすすめ。まだ 行けない 階は えらべない）
 const TOOL_HAVE = ME.tools || {};
 // 周回（鹿さんの決め、2026-10-25）：門番が 帰って きた 派遣を うけとって また 出発（画面を とじても 回る）。回数は 3・5・10・ずっと、倉庫が いっぱいに なると 止まる
-const LOOP = ME.loop || null, LOOP_N = [3, 5, 10, 0], loopName = (n) => (n ? `${n} 回` : "ずっと");
+const LOOP = (LKS ? LKS.loop : ME.loop) || null, LOOP_N = [3, 5, 10, 0], loopName = (n) => (n ? `${n} 回` : "ずっと");
 const prepLoop = () => (q.has("loop") && LOOP_N.includes(+q.get("loop")) ? +q.get("loop") : null);   // じゅんびで えらんだ 回数（null は 周回 しない）
 // 周回の ボタン：スイッチ ＋ 回数の チップ。where は prep（出発の 前）か play（出かけて いる あいだ）
 function loopHtml(where) {
@@ -775,7 +801,7 @@ const face = (c) => (c.species ? `<img class="pf" src="${GO_IMG}" alt="">` : `<i
 
 // これまでの冒険（門番に のこる 新しい 10 回）
 const whenOf = (t) => { const d = new Date(t), today = new Date(); return `${d.toDateString() === today.toDateString() ? "きょう" : `${d.getMonth() + 1}/${d.getDate()}`} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
-const HIST = (ME.trips || []).filter((t) => t.done && t.got).slice().reverse().map((t) => ({ when: whenOf(t.start), d: t.did, min: RUNS[t.run].sec / 60, pu: PURPOSES[t.purpose].name, ok: t.got.reason !== "wipe",
+const HIST = TRIPS.filter((t) => t.done && t.got).slice().reverse().map((t) => ({ when: whenOf(t.start), d: t.did, min: RUNS[t.run].sec / 60, pu: PURPOSES[t.purpose].name, ok: t.got.reason !== "wipe",
   got: `探索率 +${Math.max(0, Math.round((t.got.ratio[1] - t.got.ratio[0]) * 100))}%・${t.got.kills} たい たおした${t.got.equip.length ? `・装備 ${t.got.equip.length} こ` : ""}` }));
 
 // ---------- えらぶ（1 だんめ：行き先と、そこのこと）----------
@@ -807,12 +833,37 @@ function renderPick() {
       ${go.ok ? `<button class="jelly sky go" data-step="prep">じゅんびへ</button>` : `<button class="jelly sky go" disabled>じゅんびへ</button><p class="gowhy">${esc(go.why)}${isleOf(d) >= 2 && !(ME.hideout && ME.hideout.radio >= 1) ? `　<a href="hideout.html">隠れ家へ</a>` : ""}</p>`}
     </aside></div>`;
 }
+// ---------- 個人ロッカー：枠の 札・送る なかま ----------
+// 札：ペット・枠 1〜N。帰って きて まだ うけとって いない 所に「!」、出かけて いる 所に 光る 点（えらぶ 物が 8 こまで ふえるので 横に すべらせる）
+const tripMark = (list) => { const t = (list || []).find((x) => !x.done); return !t ? "" : t.got ? `<span class="bd" aria-label="帰って きた">!</span>` : `<i class="aw" aria-label="出かけて いる"></i>`; };
+function lkTabsHtml() {
+  if (!LKV || !MP) return "";
+  const a = (k, label, list) => `<a href="${k ? `?lk=${k}` : location.pathname}" ${LKK === k ? 'aria-current="page"' : ""}>${label}${tripMark(list)}</a>`;
+  return `<nav class="lktabs" aria-label="派遣に 送る 子">${a(0, "ペット", ME.trips)}${LKV.s.map((S) => a(S.k, `枠 ${S.k}`, S.trips)).join("")}</nav>`;
+}
+// 送る なかま（1 枠に Lv で 1〜3 体）：えらんだ 子・えらぶ 一覧（しゅるいで しぼる・Lv か 新しい 順）・出られない 子の 数
+const RANKS4 = ["通常", "希少", "ボス", "配合"];
+function lkPartyHtml() {
+  const pick = lkPick(), max = LKV.mates, all = ME.tamed || [], free = all.filter((c) => !LKBUSY[c.uid]), rk = RANKS4.includes(q.get("mr")) ? q.get("mr") : "", byNew = q.get("ms") === "new";
+  const sel = pick.map((u) => all.find((c) => c.uid === u)).filter(Boolean), full = pick.length >= max && max > 1;
+  const list = free.filter((c) => !rk || rankOf(c) === rk).map((c) => ({ c, i: all.indexOf(c) })).sort((a, b) => (byNew ? b.i - a.i : b.c.lv - a.c.lv || b.i - a.i)).map((x) => x.c);
+  const nR = (r) => free.filter((c) => rankOf(c) === r).length, ranks = RANKS4.filter((r) => nR(r) > 0);
+  const flt = free.length >= 10 ? `<div class="flt" role="group" aria-label="しぼりこみ"><span class="lb">しゅるい</span><button data-mr="" aria-pressed="${!rk}">ぜんぶ ${free.length}</button>${ranks.length > 1 ? ranks.map((r) => `<button data-mr="${r}" aria-pressed="${rk === r}">${r} ${nR(r)}</button>`).join("") : ""}<span class="lb">ならべる</span><button data-ms="lv" aria-pressed="${!byNew}">Lv</button><button data-ms="new" aria-pressed="${byNew}">新しい</button></div>` : "";
+  const busy = {}; for (const c of all) { const w = LKBUSY[c.uid]; if (w) busy[w] = (busy[w] || 0) + 1; }
+  const busyTxt = Object.entries(busy).map(([w, n]) => `<span>${esc(w)} ${n}</span>`).join("・");
+  return `<h3 class="sub first">送る なかま<small>${sel.length} / ${max} 体</small></h3>
+    ${sel.length ? `<div class="pparty">${sel.map((c) => `<span>${face(c)}<b>${esc(c.name)}</b><small>Lv${c.lv}</small></span>`).join("")}</div>` : ""}
+    <details class="lkp"${sel.length < max ? " open" : ""}><summary>${sel.length ? "なかまを えらびなおす" : "なかまを えらぶ"}</summary>
+      ${free.length ? `${flt}<div class="lkl" role="group" aria-label="なかま">${list.map((c) => { const on = pick.includes(c.uid); return `<button data-mate="${c.uid}" aria-pressed="${on}" ${!on && full ? "disabled" : ""}><img src="${spriteURL(c.tdMix || c.tree)}" alt=""><b>${esc(c.name)}</b><small>Lv${c.lv}</small></button>`; }).join("")}</div>${full ? `<p class="lkbusy">1 枠に ${max} 体まで（外すと えらべる）</p>` : ""}` : `<p class="lkbusy">送れる なかまが いない</p>`}
+      ${busyTxt ? `<p class="lkbusy">出られない：${busyTxt}</p>` : ""}
+    </details>`;
+}
 // ---------- じゅんび（2 だんめ：目的・時間をえらんで、出発）----------
 const PU_SHORT = { explore: "まだ 見ていない マスを うめる", boss: "ボスの 部屋へ まっすぐ", gather: "採取ポイントを 回る", target: "えらんだ 敵とだけ 戦う" };
 function renderPrep() {
-  const { did, d, rk, pu, tg, tools, fl } = opts(), prog = PROG[did], o = outlook(did, rk, pu, tg, tools, fl || undefined), [word, ec] = wipeWord(o.wipe), tgF = [...d.foes, d.rare].find((f) => f.tree === tg);
+  const { did, d, rk, pu, tg, tools, fl } = opts(), prog = PROG[did], o = PARTY.length ? outlook(did, rk, pu, tg, tools, fl || undefined) : null, [word, ec] = o ? wipeWord(o.wipe) : ["", "var(--soft)"], tgF = [...d.foes, d.rare].find((f) => f.tree === tg);   // 枠で なかまを まだ えらんで いない ときは 見通しなし
   const foeChips = `<h3 class="sub">${pu === "target" ? "戦う敵" : "笛で よぶ敵"}</h3><div class="tgts" role="group" aria-label="${pu === "target" ? "戦う敵" : "笛で よぶ敵"}">${[...d.foes, d.rare].map((f) => `<button class="${unk(f).trim()}" data-tg="${f.tree}" aria-pressed="${f.tree === tg}"><img src="${spriteURL(f.tree)}" alt="">${foeNm(f)}${f === d.rare ? `<span class="tg">希少</span>` : ""}</button>`).join("")}</div>`;
-  const metric = pu === "boss" ? `ボスを たおせそう <b>${Math.round(o.boss * 100)}%</b>` : pu === "gather" ? `採取ポイント <b>${o.gat.toFixed(1)}</b> か所くらい` : pu === "target" ? `${foeNm(tgF)}と <b>${o.meet.toFixed(1)}</b> 回 出会えそう` : `探索率 <b>+${Math.round(o.gain * 100)}%</b> くらい`;
+  const metric = !o ? "" : pu === "boss" ? `ボスを たおせそう <b>${Math.round(o.boss * 100)}%</b>` : pu === "gather" ? `採取ポイント <b>${o.gat.toFixed(1)}</b> か所くらい` : pu === "target" ? `${foeNm(tgF)}と <b>${o.meet.toFixed(1)}</b> 回 出会えそう` : `探索率 <b>+${Math.round(o.gain * 100)}%</b> くらい`;
   return `<section class="panel prephead" style="--dc:${d.color}"><button class="back" data-step="" aria-label="行き先を えらびなおす">←<span class="lbl"> 行き先を えらびなおす</span></button><h2>${esc(d.name)} へ</h2><span class="pexp"><span class="lbl">探索率</span><b>${Math.round(dungeonRatio(did, prog) * 100)}%</b></span></section>
     <div class="prep">
     <section class="panel" aria-label="目的と時間">
@@ -829,15 +880,15 @@ function renderPrep() {
       ${tools.includes("lure") && pu !== "target" ? foeChips : ""}
     </section>
     <aside class="panel detail" style="--dc:${d.color}" aria-label="出発">
-      <h3 class="sub first">パーティ</h3>
-      <div class="pparty">${PARTY.map((c) => `<span>${face(c)}<b>${esc(c.name)}</b><small>Lv${c.lv}</small></span>`).join("")}</div>
-      <div class="outlook" style="--ec:${ec}"><span class="lab">見通し</span><p>${metric}</p><p class="w"><i class="bar"><b style="width:${Math.round(o.wipe * 100)}%"></b></i>力つきる <b>${Math.round(o.wipe * 100)}%</b><small>${word}</small></p></div>
+      ${LKK ? lkPartyHtml() : `<h3 class="sub first">パーティ</h3>
+      <div class="pparty">${PARTY.map((c) => `<span>${face(c)}<b>${esc(c.name)}</b><small>Lv${c.lv}</small></span>`).join("")}</div>`}
+      ${o ? `<div class="outlook" style="--ec:${ec}"><span class="lab">見通し</span><p>${metric}</p><p class="w"><i class="bar"><b style="width:${Math.round(o.wipe * 100)}%"></b></i>力つきる <b>${Math.round(o.wipe * 100)}%</b><small>${word}</small></p></div>` : ""}
       ${fullHtml(d)}
       ${insHtml(d)}
-      ${encHtml()}
+      ${LKK ? "" : encHtml()}
       ${svcHtml(d)}
       ${loopHtml("prep")}
-      <button class="jelly sky go" data-go="play"><svg viewBox="0 0 30 18" aria-hidden="true"><rect x="1" y="2" width="28" height="14" rx="6" fill="#fff"/><rect x="4" y="5" width="22" height="8" rx="3" fill="#1B2340"/><circle cx="23" cy="7" r="1.3" fill="#52F2A0"/></svg>ゴーグルをつけて出発${[tripCost(d) ? `玉 ${tripCost(d).toLocaleString("ja-JP")}` : "", prepLoop() !== null ? `周回 ${loopName(prepLoop())}` : ""].filter(Boolean).map((x, i, a) => (i ? "・" : "（") + x + (i === a.length - 1 ? "）" : "")).join("")}</button>${tripCost(d) && prepLoop() !== null ? `<p class="gowhy">周回は 1 回ごとに 玉 ${tripCost(d).toLocaleString("ja-JP")}（足りなく なったら 止まる）</p>` : ""}<p class="why" id="goWhy"></p>
+      <button class="jelly sky go" data-go="play" ${LKK && !PARTY.length ? "disabled" : ""}>${LKK ? "" : `<svg viewBox="0 0 30 18" aria-hidden="true"><rect x="1" y="2" width="28" height="14" rx="6" fill="#fff"/><rect x="4" y="5" width="22" height="8" rx="3" fill="#1B2340"/><circle cx="23" cy="7" r="1.3" fill="#52F2A0"/></svg>`}${LKK ? `枠 ${LKK} から 送り出す` : "ゴーグルをつけて出発"}${[tripCost(d) ? `玉 ${tripCost(d).toLocaleString("ja-JP")}` : "", prepLoop() !== null ? `周回 ${loopName(prepLoop())}` : ""].filter(Boolean).map((x, i, a) => (i ? "・" : "（") + x + (i === a.length - 1 ? "）" : "")).join("")}</button>${tripCost(d) && prepLoop() !== null ? `<p class="gowhy">周回は 1 回ごとに 玉 ${tripCost(d).toLocaleString("ja-JP")}（足りなく なったら 止まる）</p>` : ""}<p class="why" id="goWhy">${LKK && !PARTY.length ? "送る なかまを えらんで" : ""}</p>
     </aside></div>`;
 }
 
@@ -863,7 +914,7 @@ let PLAY = null;   // 出かけた ときと 同じ 種・行き先・パーテ�
 const BACK_WHY = { wipe: "力つきた……", explore: "探索を おえた", boss: "ボスを たおした", gather: "採取を おえた" };
 function renderPlay() {
   const t = TRIP, did = t.did, d = DUNGEONS.find((x) => x.id === did), run = RUNS[t.run], pu = t.purpose;
-  if (!PLAY) { const party = t.team ? t.team.map((c, k) => ({ ...c, owner: k ? "" : ME.name })) : [PET, ...t.party.slice(1).map(mateOf).filter(Boolean)]; PLAY = { party, res: runDungeon(party, did, t.run, t.seed, { purpose: pu, target: t.target, tools: t.tools || (t.tool ? [t.tool] : []), floor: t.floor, progress: PROG[did], medic: t.med || 0, stairs: !!t.st, ...(t.bag ? { items: t.bag } : {}), ...(t.intel ? { intel: t.intel } : {}), ...(t.ship ? { ship: t.ship } : {}), ...(t.fx && t.fx.rest ? { restUp: t.fx.rest } : {}), ...(t.fx && t.fx.meet ? { rareUp: t.fx.meet } : {}) }) }; }   // 出かけた ときの 形（team。門番と 同じ）。前の 記録には ないので いまの 形
+  if (!PLAY) { const party = t.team ? t.team.map((c, k) => ({ ...c, owner: k ? "" : ME.name })) : LKK ? t.party.map(mateOf).filter(Boolean) : [PET, ...t.party.slice(1).map(mateOf).filter(Boolean)]; PLAY = { party, res: runDungeon(party, did, t.run, t.seed, { purpose: pu, target: t.target, tools: t.tools || (t.tool ? [t.tool] : []), floor: t.floor, progress: PROG[did], medic: t.med || 0, stairs: !!t.st, ...(t.bag ? { items: t.bag } : {}), ...(t.intel ? { intel: t.intel } : {}), ...(t.ship ? { ship: t.ship } : {}), ...(t.fx && t.fx.rest ? { restUp: t.fx.rest } : {}), ...(t.fx && t.fx.meet ? { rareUp: t.fx.meet } : {}) }) }; }   // 出かけた ときの 形（team。門番と 同じ）。前の 記録には ないので いまの 形
   const { party: TP, res } = PLAY, now = Date.now();
   const SPD = t.fast ? FAST.spd : 1;   // 早足（運び屋）：同じ 道のりを 1 割 早く
   if (t.calc) t.end = t.start + Math.round(Math.min(res.budget, res.track.length) * TICK * 1000 * SPD);   // 門番が まだ 計算中：帰る 時間は この ブラウザの 計算で（同じ 種なので 同じ）
@@ -891,7 +942,7 @@ function renderPlay() {
   document.getElementById("tab-bouken").innerHTML = `冒険<i class="away" aria-label="出かけている"></i>`;
   return `<div class="play">
     <section class="panel real" aria-label="${esc(GO.name)}のようす">
-      <div class="stage"><img src="${VR_IMG}" alt="ゴーグルをつけた${esc(GO.name)}"></div>
+      <div class="stage"><img ${LKK ? 'class="spr" ' : ""}src="${VR_IMG}" alt="${LKK ? esc(GO.name) : `ゴーグルをつけた${esc(GO.name)}`}"></div>
       <p class="where">${esc(d.name)} ${actAt}<small>${run.sec / 60} 分コース・${PURPOSES[pu].name}・${wonSoFar} 戦 勝った</small></p>
       ${back ? `<div class="timer back"><b>帰って くる</b><small>${BACK_WHY[res.reason === "wipe" ? "wipe" : pu] || ""}</small></div>` : `<div class="timer"><b>${mm(Math.max(0, (full - now) / 1000))}</b><small>のこり</small></div>`}
       <div class="pbar ${back ? `cut ${res.reason === "wipe" ? "wipe" : ""}` : ""}"><i style="width:${Math.round(Math.min(1, (Math.min(now, t.end) - t.start) / Math.max(1, full - t.start)) * 100)}%"></i></div>
@@ -930,7 +981,7 @@ function renderDone() {
   return `<div class="done">
     <section class="panel diary" style="--dc:${d.color}" aria-label="${esc(GO.name)}の日記">
       <header><b>${date.getMonth() + 1}月${date.getDate()}日（${wd}）</b><small>${esc(GO.name)}の日記</small><span class="stamp">${esc(d.name)} ${RUNS[t.run].sec / 60}分</span></header>
-      <div class="page"><p>${text}</p><img class="sticker" src="${VR_IMG}" alt=""></div>
+      <div class="page"><p>${text}</p><img class="sticker${LKK ? " spr" : ""}" src="${VR_IMG}" alt=""></div>
     </section>
     <aside class="panel result" style="--dc:${d.color}" aria-label="結果">
       <h2 class="${g.reason === "wipe" ? "lose" : ""}">${title}</h2>
@@ -983,8 +1034,8 @@ let toastT = 0;
 function toast(html) { const el = document.getElementById("toast"); el.innerHTML = html; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 4200); }
 
 // ---------- どの 画面を 出すか：門番の 記録で 決める ----------
-const route = () => (!MP ? renderGate() : TRIP ? (TRIP.got ? renderDone() : renderPlay()) : !MP.type ? renderJob() : renderPick());   // 出かけて いる 子が いれば 先に（いまの 子を かえて 職業が まだ でも）
-function paint() { document.getElementById("app").innerHTML = (MP ? loopSumHtml() : "") + route(); bind(); }
+const route = () => (!MP ? renderGate() : TRIP ? (TRIP.got ? renderDone() : renderPlay()) : !MP.type && !LKK ? renderJob() : renderPick());   // 出かけて いる 子が いれば 先に（いまの 子を かえて 職業が まだ でも）
+function paint() { document.getElementById("app").innerHTML = lkTabsHtml() + (MP ? loopSumHtml() : "") + route(); bind(); document.querySelector('.lktabs [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" }); }
 const reopen = (k, v) => { q.set(k, v); location.search = q.toString(); };   // 行き先・目的・時間は アドレスに のこす（開きなおしても 同じ）
 function bind() {
   const on = (sel, f) => document.querySelectorAll(sel).forEach((b) => b.addEventListener("click", () => f(b)));
@@ -1002,6 +1053,10 @@ function bind() {
   on("[data-ship]", (b) => { if (prepShip() === +b.dataset.ship) q.delete("ship"); else q.set("ship", b.dataset.ship); location.search = q.toString(); });
   on("[data-enc]", (b) => { if (b.dataset.enc === "0") q.set("noenc", "1"); else q.delete("noenc"); location.search = q.toString(); });
   on("[data-fast]", () => { if (prepFast()) q.delete("fast"); else q.set("fast", "1"); location.search = q.toString(); });
+  // 個人ロッカー：送る なかまを 入れる・外す（1 体の 枠は 押すと 入れかわる）・しぼりこみ・ならべる（アドレスの m・mr・ms）
+  on("[data-mate]", (b) => { const u = b.dataset.mate, cur = lkPick(), next = cur.includes(u) ? cur.filter((x) => x !== u) : LKV.mates === 1 ? [u] : [...cur, u].slice(0, LKV.mates); q.set("m", next.join(",")); location.search = q.toString(); });
+  on("[data-mr]", (b) => { if (b.dataset.mr) q.set("mr", b.dataset.mr); else q.delete("mr"); location.search = q.toString(); });
+  on("[data-ms]", (b) => { if (b.dataset.ms === "new") q.set("ms", "new"); else q.delete("ms"); location.search = q.toString(); });
   on("[data-step]", (b) => { if (b.dataset.step) q.set("step", b.dataset.step); else q.delete("step"); location.search = q.toString(); });
   // 職業：えらぶと 右（スマホは 下）の くわしい所が かわる
   on("[data-job]", (b) => { JOB = b.dataset.job; paint(); if (innerWidth <= 820) document.getElementById("jdet").scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -1012,30 +1067,31 @@ function bind() {
   // 出発：門番が 行き先・時間・目的・道具を たしかめて、道のりを 1 回 計算する
   on("[data-go]", async (b) => {
     const { did, rk, pu, tg, tools, fl } = opts(), html = b.innerHTML;
-    const r = await busy(b, () => act("trip.start", { did, run: rk, purpose: pu, target: tg, tools, floor: fl || undefined, loop: prepLoop() ?? undefined, ins: prepIns() || undefined, intel: prepIntel().length ? prepIntel() : undefined, ship: prepShip() || undefined, fast: prepFast() || undefined, noenc: prepNoEnc() || undefined }), "出発して います…");
-    if (r.ok) { if (r.enc) try { sessionStorage.setItem("ml-enc", JSON.stringify({ name: r.enc.foe.name, pet: r.enc.foe.pet, win: r.enc.win, credits: r.enc.credits, res: r.enc.res })); } catch (e) {} location.href = location.pathname; return; }   // 派遣先で ばったり（⑤）：読みなおした あとで 知らせる
+    const r = await busy(b, () => act(LKK ? "lk.start" : "trip.start", { ...(LKK ? { k: LKK, mates: lkPick() } : {}), did, run: rk, purpose: pu, target: tg, tools, floor: fl || undefined, loop: prepLoop() ?? undefined, ins: prepIns() || undefined, intel: prepIntel().length ? prepIntel() : undefined, ship: prepShip() || undefined, fast: prepFast() || undefined, noenc: (!LKK && prepNoEnc()) || undefined }), "出発して います…");
+    if (r.ok) { if (r.enc) try { sessionStorage.setItem("ml-enc", JSON.stringify({ name: r.enc.foe.name, pet: r.enc.foe.pet, win: r.enc.win, credits: r.enc.credits, res: r.enc.res })); } catch (e) {} location.href = location.pathname + (LKK ? `?lk=${LKK}` : ""); return; }   // 派遣先で ばったり（⑤）：読みなおした あとで 知らせる
     b.innerHTML = html; document.getElementById("goWhy").textContent = r.why || "出発できませんでした";
   });
   // うけとる：経験値・クレジット・素材・装備・捕まえた 子が 入る（アメジストは 帳簿へ）
   on("#collect", async (b) => {
-    const r = await busy(b, () => act("trip.collect", { uid: TRIP.uid }));
+    const r = await busy(b, () => act(LKK ? "lk.collect" : "trip.collect", { uid: TRIP.uid, ...(LKK ? { k: LKK } : {}) }));
     if (!r.ok) { document.getElementById("cWhy").textContent = r.why || "うけとれませんでした"; return; }
     if (r.next) { location.reload(); return; }   // 周回中：つぎの 派遣が もう 出発した（まとめに 入る）
-    GOT = r; MP.lv = r.lv || MP.lv; fillHead(); paint();
-    toast(`経験値 <b>+${r.exp}</b>${r.up ? `・Lv <b>${r.lv}</b> に 上がった` : ""}${r.sold ? `・装備 ${r.sold.n} こ リサイクル（${soldGain(r.sold)}）` : ""}${r.cores ? `・ボスから ブランクコア ×${r.cores}` : ""}${r.spheres ? `・宝箱から スフィア ×${r.spheres}` : ""}${r.used ? `・戦いの アイテムを ${r.used} こ 使った` : ""}${r.boxed ? `・${r.boxed} こ あずかり箱へ` : ""}${r.lost ? `・力つきて 素材 ${r.lost.n} こを 失った${r.lost.back ? `（保険で ${r.lost.back.n} こ が あとで 届く）` : ""}` : ""}`);
+    GOT = r; MP.lv = r.lv || MP.lv; TRIP.done = true; fillHead(); paint();   // done：札の「帰って きた」の 印を 消す（画面は 結果の まま）
+    const lkUp = LKK ? (r.ups || []).filter((x) => x.up).map((x) => { const c = (ME.tamed || []).find((y) => y.uid === x.uid); return `・${esc(c ? c.name : "なかま")} Lv <b>${x.lv}</b> に 上がった`; }).join("") : "";   // 枠：なかまの Lv
+    toast(`経験値 <b>+${r.exp}</b>${lkUp}${r.up ? `・Lv <b>${r.lv}</b> に 上がった` : ""}${r.sold ? `・装備 ${r.sold.n} こ リサイクル（${soldGain(r.sold)}）` : ""}${r.cores ? `・ボスから ブランクコア ×${r.cores}` : ""}${r.spheres ? `・宝箱から スフィア ×${r.spheres}` : ""}${r.used ? `・戦いの アイテムを ${r.used} こ 使った` : ""}${r.boxed ? `・${r.boxed} こ あずかり箱へ` : ""}${r.lost ? `・力つきて 素材 ${r.lost.n} こを 失った${r.lost.back ? `（保険で ${r.lost.back.n} こ が あとで 届く）` : ""}` : ""}`);
   });
   // 周回：じゅんびでは アドレスに のこす（ほかの えらびと 同じ）。出かけて いる あいだは 門番に 頼む
   on("[data-loop-sw]", async (b) => {
     if (b.dataset.loopSw === "prep") { if (prepLoop() !== null) q.delete("loop"); else q.set("loop", "3"); location.search = q.toString(); return; }
-    const on = !(LOOP && LOOP.on), r = await busy(b, () => act("loop.set", on ? { on: true, count: LOOP && LOOP.max != null ? LOOP.max : 3 } : { on: false }));
+    const on = !(LOOP && LOOP.on), lk = LKK ? { k: LKK } : {}, r = await busy(b, () => act(LKK ? "lk.loop" : "loop.set", on ? { ...lk, on: true, count: LOOP && LOOP.max != null ? LOOP.max : 3 } : { ...lk, on: false }));
     if (r.ok) location.reload(); else toast(esc(r.why || "できませんでした"));
   });
   on("[data-loop-n]", async (b) => {
     if (b.dataset.where === "prep") { q.set("loop", b.dataset.loopN); location.search = q.toString(); return; }
-    const r = await busy(b, () => act("loop.set", { on: true, count: +b.dataset.loopN })); if (r.ok) location.reload(); else toast(esc(r.why || "できませんでした"));
+    const r = await busy(b, () => act(LKK ? "lk.loop" : "loop.set", { ...(LKK ? { k: LKK } : {}), on: true, count: +b.dataset.loopN })); if (r.ok) location.reload(); else toast(esc(r.why || "できませんでした"));
   });
-  on("#loopSeen", async (b) => { const r = await busy(b, () => act("loop.seen", {})); if (r.ok) location.reload(); });
-  on("#again", () => { const t = TRIP, p = new URLSearchParams({ step: "prep", d: t.did, run: t.run, pu: t.purpose }); if (t.target) p.set("tg", t.target); if (t.tools || t.tool) p.set("tool", (t.tools || [t.tool]).join(",")); if (t.floor) p.set("fl", t.floor); location.search = p.toString(); });
+  on("#loopSeen", async (b) => { const r = await busy(b, () => act(LKK ? "lk.seen" : "loop.seen", LKK ? { k: LKK } : {})); if (r.ok) location.reload(); });
+  on("#again", () => { const t = TRIP, p = new URLSearchParams({ step: "prep", d: t.did, run: t.run, pu: t.purpose }); if (LKK) { p.set("lk", LKK); p.set("m", t.party.join(",")); } if (t.target) p.set("tg", t.target); if (t.tools || t.tool) p.set("tool", (t.tools || [t.tool]).join(",")); if (t.floor) p.set("fl", t.floor); location.search = p.toString(); });
   // スマホ：地図は えらんだ 行き先の まわりから 見せる
   const ws = document.querySelector(".wscroll"), pin = document.querySelector('.wpin[aria-pressed="true"]');
   if (ws && pin) { ws.scrollLeft = pin.offsetLeft - ws.clientWidth / 2; ws.scrollTop = pin.offsetTop - ws.clientHeight / 2; }

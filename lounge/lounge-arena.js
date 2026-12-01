@@ -5,7 +5,7 @@
 // ごほうび：デュエルは その場で（クレジットは 記録・アメジストは 帳簿）。大会は Market の 送る 箱（"o:"）から Viewer の /inbox へ
 // LINKERS の 格付け（2026-11-11）：名簿の 札に 点（pt）・点の 週（pw）・格付けで 戦った 数（f）。段の 線は "a:rk"（1 日 1 回）。決まりは lounge-proto/arena.js の RATE
 import { DUEL, duelPay, pickFoes, TOUR, TOUR_PAY, tourDay, tourAt, tourAtH, bracketOf, bandMatches, matchSeed, simulate, fighterPower, ENC, RATE, RATE_RANKS, rateWeek, rateRank, MON, MTOUR, MTOUR_PAY, mtourDay, SELF_SIZES, tourDayH, TEAM, TTOUR, TTOUR_PAY, SELF_TEAMS, kachinuki } from "./game.js";
-import { fighterOf } from "./lounge-game.js";
+import { fighterOf, awayOf } from "./lounge-game.js";
 import { mateOf } from "./lounge-pet.js";   // モンスターの 戦う 形（なかまと 同じ。装備・栄養の 詳細）
 import { hidden } from "./lounge-gate.js";   // 入れない 人は 相手に えらばない・大会から はずす・名前を 出さない
 
@@ -25,7 +25,7 @@ export function ensureArena(rec, day) {
   if (A.day !== day) Object.assign(A, { day, n: 0, paid: 0, beat: [], foes: [] });
   return A;
 }
-const onTrip = (rec, uid) => rec.trips.some((t) => !t.done && t.party.includes(uid));
+const onTrip = (rec, uid) => awayOf(rec, uid);   // ペットの 派遣でも 個人ロッカーの 派遣でも（2026-12-01）
 // デュエルの 前の たしかめ（相手に つなぐ 前）
 export function duelCheck(rec, A, b) {
   const me = arenaFighter(rec);

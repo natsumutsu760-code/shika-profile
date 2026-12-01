@@ -237,6 +237,7 @@ export function tameJoin(rec, b) {
   const c = rec.tamed.find((x) => x.uid === b.uid);
   if (!c) return { ok: false, why: "その 子は いない" };
   if (rec.party.includes(c.uid)) return { ok: false, why: "もう パーティに いる" };
+  if (lkAwayOf(rec, c.uid)) return { ok: false, why: "個人ロッカーの 派遣に 出て いる（帰って から）" };   // 派遣中の 子は パーティに 出せない（2026-12-01 カード 2 の 問いの 文）
   if (c.gauge < SNACK_NEED[rankOf(c)]) return { ok: false, why: "まだ なかよしゲージが いっぱいで ない" };
   if (rec.party.length >= PARTY_MAX) return { ok: false, why: "パーティが いっぱい（だれかを 部屋に もどすと 入れられる）" };
   rec.party.push(c.uid);
@@ -276,7 +277,7 @@ export function extractPlan(rec, b, unknown = []) {
   if (!c) return { ok: false, why: "その 子は いない" };
   if (!(c.subs || []).includes(id) || !ENEMY_TREES[id] || !ENEMY_TREES[id].evo) return { ok: false, why: "取り出せるのは 進化した スキル（＋）だけ" };
   if (rec.lab.includes(id)) return { ok: false, why: "もう 取り出して ある（ペットの サブツリーに 付けられる）" };
-  if (rec.trips.some((t) => !t.done && t.party.includes(c.uid))) return { ok: false, why: "出かけて いる 子は 取り出せない（帰って から）" };
+  if (awayOf(rec, c.uid)) return { ok: false, why: "出かけて いる 子は 取り出せない（帰って から）" };
   if (rec.mine && rec.mine.on.some((w) => w.uid === c.uid)) return { ok: false, why: "坑道で 掘って いる 子は 取り出せない（坑道から もどして から）" };
   if (unknown.some((u) => u.grant && (u.grant.lab === id || u.grant.bye === c.uid))) return { ok: false, why: "前の 取り出しが まだ 決まって いない（配信の 画面の 返事を 待って いる）" };
   const cost = Math.ceil(EXTRACT_RES * (1 - labOff(facLv(rec, "lab"))));
@@ -284,6 +285,10 @@ export function extractPlan(rec, b, unknown = []) {
 }
 
 // ---------- 派遣 ----------
+// 出かけて いる（ペットの 派遣でも 個人ロッカーの なかまだけの 派遣〈rec.lk。lounge-locker.js〉でも）。部屋に もどしても 帰るまで 坑道・配合・取り出しには 使えない（t.party で 見る）
+export const lkTripsOf = (rec) => Object.values((rec && rec.lk && rec.lk.s) || {}).flatMap((S) => S.trips || []);
+export const lkAwayOf = (rec, uid) => lkTripsOf(rec).some((t) => !t.done && t.party.includes(uid));
+export const awayOf = (rec, uid) => (rec.trips || []).some((t) => !t.done && t.party.includes(uid)) || lkAwayOf(rec, uid);
 // ミシック：★5 と 同じ もとの 強さ ＋ OP 5 つ（案）
 // ミシック：★5・OP は ★5 の 数 ＋1（ふつうより 1 つ 多い）
 function mythicItem(m, R) {
@@ -325,12 +330,13 @@ function shipKeep(mats, shipped) {
   for (const m of shipped) { const k = m.id + ":" + (m.q || 0); keep.set(k, Math.min(have.get(k) || 0, (keep.get(k) || 0) + m.n)); }
   return keep;
 }
-export function tripStart(rec, b, now, seed, check = false, who = null) {
-  const pet = (who && rec.pets.find((p) => p.uid === who)) || rec.pets[0];
-  if (!pet) return { ok: false, why: "まだ ペットが いない" };
-  if (!pet.type) return { ok: false, why: "さきに 職業を えらんで" };
+// mo：個人ロッカーの なかまだけの 派遣（{ k：枠, mates：なかま }。lounge-locker.js が 枠の 箱〈rec.trips・rec.loop を その 枠の 物に した 記録〉で 呼ぶ）。ペットは 出ない
+export function tripStart(rec, b, now, seed, check = false, who = null, mo = null) {
+  const pet = mo ? null : (who && rec.pets.find((p) => p.uid === who)) || rec.pets[0];
+  if (!mo && !pet) return { ok: false, why: "まだ ペットが いない" };
+  if (!mo && !pet.type) return { ok: false, why: "さきに 職業を えらんで" };
   if (rec.trips.some((t) => !t.done)) return { ok: false, why: "もう 出かけて いる" };
-  if (rec.bz && rec.bz.run) return { ok: false, why: "ボーダーゾーンから 帰って から" };   // 同じ ペットで 同時に 出られない
+  if (!mo && rec.bz && rec.bz.run) return { ok: false, why: "ボーダーゾーンから 帰って から" };   // 同じ ペットで 同時に 出られない（なかまだけの 派遣は ペットと 別）
   const own = (m, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(m, k);   // 「__proto__」などを 行き先に しない
   const d = DUNGEONS.find((x) => x.id === b.did), run = own(RUNS, b.run) ? b.run : "";
   if (!d || !run) return { ok: false, why: "行き先か 時間が ちがう" };
@@ -346,7 +352,7 @@ export function tripStart(rec, b, now, seed, check = false, who = null) {
   const trees = [...d.foes, d.rare].map((f) => f.tree), wantFoe = purpose === "target" || tools.includes("lure");
   const target = wantFoe && trees.includes(b.target) ? b.target : null;
   if (wantFoe && !target) return { ok: false, why: "敵を えらんで" };
-  const prog = rec.explore[d.id] || newProgress(), mates = rec.party.map((u) => rec.tamed.find((c) => c.uid === u)).filter(Boolean);
+  const prog = rec.explore[d.id] || newProgress(), mates = mo ? mo.mates : rec.party.map((u) => rec.tamed.find((c) => c.uid === u)).filter(Boolean);
   const floor = b.floor == null || b.floor === "" || b.floor === 0 ? 0 : b.floor;   // 出発する 階（なしは ふつうの 決め方）
   if (floor && !(Number.isInteger(floor) && floor >= 1 && floor <= floorsOpen(d.id, prog))) return { ok: false, why: "その 階には まだ 行けない" };
   // 保険（ミネルバ・AMB。出発の 前に 掛ける。鹿さんの 決め、2026-10-29）：1 ふつう・2 手厚い（ミネルバの 店で 開く）。保険料は クレジット
@@ -363,8 +369,8 @@ export function tripStart(rec, b, now, seed, check = false, who = null) {
   const pay = prem + fee + intelFee + shipFee;
   if (pay > (rec.credits || 0)) return { ok: false, why: `クレジットが 足りない：あと ${(pay - (rec.credits || 0)).toLocaleString("ja-JP")}（${[fee && `行き先 ${fee.toLocaleString("ja-JP")}`, prem && `保険料 ${prem.toLocaleString("ja-JP")}`, intelFee && `情報屋 ${intelFee.toLocaleString("ja-JP")}`, shipFee && `運び屋 ${shipFee.toLocaleString("ja-JP")}`].filter(Boolean).join("・")}）` };
   if (check) return { ok: true, ...(fee ? { fee } : {}), ...(ins ? { prem } : {}), ...(intelFee ? { intelFee } : {}), ...(shipFee ? { shipFee } : {}) };
-  const team = [fighterOf(pet, rec), ...mates.map((c) => mateOf(c, rec))];
-  const bag = bagOf(rec.items);   // 戦いの アイテム：持って いる 物を ぜんぶ 持って いく（ガンビットで 使う。使わなかった 物は 帰りに もどる）
+  const team = [...(pet ? [fighterOf(pet, rec)] : []), ...mates.map((c) => mateOf(c, rec))];
+  const bag = mo ? null : bagOf(rec.items);   // 個人ロッカーの なかまだけの 派遣は 持って いかない〔C〕（ぜんぶ 持って いく 作りなので、先に 出た 枠が 持って いき ペットの 派遣が アイテムなしに なる。2026-12-01 確かめ役の 指摘）   // 戦いの アイテム：持って いる 物を ぜんぶ 持って いく（ガンビットで 使う。使わなかった 物は 帰りに もどる）
   // 探索の 施設の 維持費（派遣ごと。地図室・救護室・トレーニング室の つまみの Lv。施設の 作り直し、2026-11-03）。保険料の あとで 払えなければ この 派遣は 施設なし（Claude の 案）
   const fac = { maproom: facLv(rec, "maproom"), medic: facLv(rec, "medic"), gym: facLv(rec, "gym") }, upk = Object.entries(fac).reduce((a, [id, lv]) => a + upkeep(id, lv), 0);
   const RF = roomFx(rec), rfx = { rest: RF.rest || 0, meet: RF.meet || 0, exp: RF.exp || 0, gather: RF.gather || 0, drop: RF.drop || 0, escape: RF.escape || 0 };   // 部屋の 家具の 効果（出かけた ときの 物で 計算する）
@@ -372,7 +378,7 @@ export function tripStart(rec, b, now, seed, check = false, who = null) {
   const S = tripInit(team, d.id, run, seed, { purpose, target, tools, floor, progress: prog, lite: true, medic: fac.medic, stairs: fac.maproom >= MAP_STAIRS, ...(bag ? { items: bag } : {}), ...(intel.length ? { intel } : {}), ...(ship ? { ship } : {}), ...(rfx.rest ? { restUp: rfx.rest } : {}), ...(rfx.meet ? { rareUp: rfx.meet } : {}) });   // 出かけた ときの ようすで 計算する（救護室・地図室も 出かけた ときの Lv）
   for (const id of tools) rec.tools[id]--;   // 道具は 持って いく ときに あずかる（お茶・薬は 使わなかったら 帰りに もどす）
   if (bag) for (const [k, n] of Object.entries(bag)) rec.items[k] -= n;   // 袋も あずかる
-  const t = { uid: newUid(rec, "r"), did: d.id, run, purpose, target, tool, ...(tools.length > 1 ? { tools } : {}), ...(floor ? { floor } : {}), ...(b.noenc ? { noEnc: 1 } : {}), ...(LOOP_COUNTS.includes(b.loop) ? { lp: b.loop } : {}), party: [pet.uid, ...mates.map((c) => c.uid)], team, seed, ...(bag ? { bag } : {}), ...(fac.maproom ? { map: fac.maproom } : {}), ...(fac.medic ? { med: fac.medic } : {}), ...(fac.maproom >= MAP_STAIRS ? { st: 1 } : {}), start: now, end: now + Math.round(S.budget * TICK * 1000 * (fast ? FAST.spd : 1)), done: false, calc: true };   // floor は えらんだ ときだけ（画面も 同じ 階で 計算しなおす）
+  const t = { uid: newUid(rec, "r"), did: d.id, run, purpose, target, tool, ...(tools.length > 1 ? { tools } : {}), ...(floor ? { floor } : {}), ...(b.noenc || mo ? { noEnc: 1 } : {}), ...(LOOP_COUNTS.includes(b.loop) ? { lp: b.loop } : {}), ...(mo ? { lk: mo.k } : {}), party: [...(pet ? [pet.uid] : []), ...mates.map((c) => c.uid)], team, seed, ...(bag ? { bag } : {}), ...(fac.maproom ? { map: fac.maproom } : {}), ...(fac.medic ? { med: fac.medic } : {}), ...(fac.maproom >= MAP_STAIRS ? { st: 1 } : {}), start: now, end: now + Math.round(S.budget * TICK * 1000 * (fast ? FAST.spd : 1)), done: false, calc: true };   // floor は えらんだ ときだけ（画面も 同じ 階で 計算しなおす）
   // team：出かけた ときの 戦う 形。出かけて いる あいだも スキルツリー・振り分け・ガンビット・装備・サブツリー・職業は かえられるので（装備と スキルは 鹿さん 2026-11-07「出かけてても装備変更とスキル変更できるようにして周回時は次の周回に反映」）、画面と 中継は これで 計算しなおす（いまの 形だと 門番と ずれる）。かえた 分は つぎの 派遣（周回は つぎの 回の 出発 loopAfter → tripStart）から
   if (ins) { rec.credits -= prem; t.ins = { plan: ins, prem }; sale(rec, "AMB", prem); }   // 保険料は アンバー相互保証・行き先の 費用は キャラバン運送の 売り上げ（株）
   if (fee) { rec.credits -= fee; t.fee = fee; sale(rec, "CRV", fee); }
@@ -382,7 +388,7 @@ export function tripStart(rec, b, now, seed, check = false, who = null) {
   if (Object.values(rfx).some((v) => v > 0)) t.fx = Object.fromEntries(Object.entries(rfx).filter(([, v]) => v > 0));   // 画面の 計算しなおしも これで（休憩・希少）
   t.fac = fac; t.map = fac.maproom; if (facOn && upk) { payUpkeep(rec, upk, now); t.upk = upk; }   // 出かけた ときの 施設の Lv（帰りの 経験値・地図室の 素材も これで）
   const wst = (x) => { const u = x && x.equip && x.equip.weapon, e = u && rec.own.equip.find((q) => q.uid === u); return e ? e.star : 0; };
-  t.wstar = Math.max(0, wst(pet), ...mates.map(wst));   // 付けて いる 武器の ★（プライマリータスク「★3 の 武器を 装備して …」）
+  t.wstar = Math.max(0, ...(pet ? [wst(pet)] : []), ...mates.map(wst));   // 付けて いる 武器の ★（プライマリータスク「★3 の 武器を 装備して …」）
   rec.trips.push(t);
   return { ok: true, trip: tripView(t, now), sim: { uid: t.uid, r0: dungeonRatio(d.id, prog), S }, ...(ins ? { prem } : {}), ...(intelFee ? { intelFee } : {}), ...(shipFee ? { shipFee } : {}), ...(t.fee ? { fee: t.fee } : {}), ...(t.upk ? { upk } : {}), ...(!facOn && upk ? { facOff: upk } : {}) };
 }
@@ -398,7 +404,7 @@ export function invadeRelay(rec, sim) {
 export function tripDone(rec, sim) {
   const t = rec.trips.find((x) => x.uid === sim.uid && x.calc);
   if (!t || !tripStep(sim.S, 0)) return false;
-  const res = tripResult(sim.S), d = res.dungeon, seed = t.seed, tool = t.tool, run = t.run, pet = rec.pets.find((p) => p.uid === t.party[0]) || rec.pets[0];
+  const res = tripResult(sim.S), d = res.dungeon, seed = t.seed, tool = t.tool, run = t.run, pet = rec.pets.find((p) => p.uid === t.party[0]) || (t.lk ? null : rec.pets[0]);   // lk：なかまだけの 派遣（日記は ペットの 声に しない）
   const tools = t.tools || (tool ? [tool] : []);
   for (const id of tools) if (TOOLS[id] && TOOLS[id].keep && !(res.toolsUsed ? res.toolsUsed[id] : res.toolUsed)) rec.tools[id] = (rec.tools[id] || 0) + 1;   // 使わなかった お茶・気つけ薬・起こし薬は もどす（笛と ネットは 持って いくと なくなる）
   t.got = {
@@ -413,7 +419,7 @@ export function tripDone(rec, sim) {
     inv: res.invader ? { tree: res.invader.tree, name: res.invader.name, lv: res.invader.lv, win: !!res.invader.win, caught: !!res.invader.caught } : null,   // 侵入（結晶核は 結晶が できたら 渡す）
     ...(Object.keys(res.itemsUsed || {}).length ? { itemsUsed: res.itemsUsed } : {}),   // 戦いの アイテムを 使った 数
     mythic: res.mythic ? res.mythic.id : null, unique: res.unique ? res.unique.id : null, toolUsed: !!res.toolUsed, reason: res.reason, boss: res.bossDefeated, kills: res.kills, wins: res.wins,
-    ratio: [sim.r0, dungeonRatio(d.id, res.progress)], diary: diaryOf(pet ? pet.species : "shika", res), progress: res.progress,
+    ratio: [sim.r0, dungeonRatio(d.id, res.progress)], diary: diaryOf(t.lk ? "mate" : pet ? pet.species : "shika", res), progress: res.progress,
     stats: { ...tripStats(res, run, tools), floor: res.endFloor || 0, inv: res.invader ? 1 : 0, invwin: res.invader && res.invader.win ? 1 : 0, risen: res.risen || 0,
       used: Object.values(res.itemsUsed || {}).reduce((a, n) => a + n, 0) + Object.values(res.toolsUsed || {}).filter(Boolean).length, party: t.party.length, ins: t.ins ? t.ins.plan : 0, wstar: t.wstar || 0,
       intel: t.intel || [], ship: t.ship || 0, rare: res.battles.filter((bt) => bt.foes.some((f) => f.tree === d.rare.tree)).length },   // タスクに 数える できごと
@@ -519,16 +525,18 @@ export function loopSet(rec, b, now) {
 // まとめを 見た（止まって いれば 周回の 記録も 消す）
 export function loopSeen(rec) { if (rec.loop) { if (rec.loop.on) rec.loop.sum = emptySum(); else rec.loop = null; } return { ok: true }; }
 // うけとった あと：まとめに 足して、つづけるか 決める。つづけるなら つぎの 出発（tripStart の 答え）を 返す
-export function loopAfter(rec, g, r, now, seed) {
+// mo：個人ロッカーの なかまだけの 派遣（{ k, mates } か、送れなく なった ときは { why }。lounge-locker.js が うけとった あとに 作る）
+export function loopAfter(rec, g, r, now, seed, mo = null) {
   const L = rec.loop; if (!L || !L.on) return null;
   const S = L.sum; S.n++; S.exp += r.exp; S.up += r.up || 0; S.credits += g.credits; S.snacks += g.snacks; S.resource += g.resource || 0;
   S.mats += g.materials.reduce((a, m) => a + m.n, 0); S.equip += g.equip.length; S.sold = (S.sold || 0) + (r.sold ? r.sold.n : 0); S.caught += g.captured.length; S.wipes += g.reason === "wipe" ? 1 : 0; S.boxed += r.boxed || 0;
   if (r.boxed) { L.on = false; L.stop = "full"; return null; }   // 倉庫が いっぱい（日が たつと 消える あずかり箱に 入れつづけない）
   if (L.max && L.n >= L.max) { L.on = false; L.stop = "count"; return null; }
-  const tools = (L.cfg.tools || (L.cfg.tool ? [L.cfg.tool] : [])).filter((id) => rec.tools[id] > 0), body = { ...L.cfg, tool: undefined, tools, loop: L.max }, who = L.cfg.pet || null;   // 切れた 道具は 持たずに つづける   // いまの 子を かえても、周回は 出かけた 子で つづける
-  const chk = tripStart(rec, body, now, seed, true, who);
+  if (mo && mo.why) { L.on = false; L.stop = mo.why; return null; }   // なかまが いなく なった など
+  const tools = (L.cfg.tools || (L.cfg.tool ? [L.cfg.tool] : [])).filter((id) => rec.tools[id] > 0), body = { ...L.cfg, tool: undefined, tools, loop: L.max }, who = mo ? null : L.cfg.pet || null;   // 切れた 道具は 持たずに つづける   // いまの 子を かえても、周回は 出かけた 子で つづける
+  const chk = tripStart(rec, body, now, seed, true, who, mo);
   if (!chk.ok) { L.on = false; L.stop = chk.why; return null; }
-  const s = tripStart(rec, body, now, seed, false, who);
+  const s = tripStart(rec, body, now, seed, false, who, mo);
   if (!s.ok) { L.on = false; L.stop = s.why; return null; }
   L.n++;
   return s;

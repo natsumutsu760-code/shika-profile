@@ -34,6 +34,7 @@ import { nutCraft, nutFeed, nutDetox, nutBreak } from "./lounge-nutrition.js";  
 import { statPut } from "./lounge-stats.js";   // 記録の まとめ（OBS の コスメの 条件。かわった ときだけ Lounge へ）
 import { ensure, give, insDue, FURN_MAX, petFirst, petJob, petUnlockPlan, petSwitch, tripStart, tripCalc, tripDone, invadeRelay, tripCollect, payWaiting, tripView, craftPlan, synthPlan, boxTake, dropOld, stashCap, tameFeedPlan, tameJoin, tameBack, researchPlan, extractPlan, snackCraft, autoSellSet, equipCap, loopNew, loopSet, loopSeen, loopAfter, loopStep, equipScrap } from "./lounge-game.js";
 import { DUEL } from "./game.js";   // モンスターの 闘技場の 残り 回数（ペットと 同じ 表。2026-11-23）
+import { lkStart, lkDone, lkCollect, lkLoopStep, lkLoopSet, lkLoopSeen, lkSlots, lkWake, lkView } from "./lounge-locker.js";   // 個人ロッカー：なかまだけの 派遣（2026-12-01。枠ごとの 計算は storage の "lsim:枠"）
 import { arenaFighter, ensureArena, duelCheck, duelDone, arenaMine, encReady, encPick, encDone, arenaMon, ensureArenaM, monRep, monList, mDuelCheck, selfTour, ensureArenaT, arenaTeam, monTeam, tDuelCheck, tDuelDone, selfTeamTour } from "./lounge-arena.js";   // 闘技場・派遣先の 戦い
 import { hidden } from "./lounge-gate.js";
 import { bzStart, bzRecall, bzCollect, bzAppraise, bzSell, bzDone, bzMe, bzRosterEntry, bzMeetReady, bzMeetAsk, bzMeetIn, bzMeetDone } from "./lounge-border.js";   // ボーダーゾーン（2026-11-05 作りはじめ）
@@ -54,7 +55,7 @@ const BZ_BUSY = "ほかの プレイヤーと 出会って いる ところ：�
 const LABEL = { balls: "玉", res: "アメジスト" };
 // オーバーレイが 景品の コスメを 渡せなかった わけ（obs-ledger.js の canGive の why）
 const GIVE_WHY = { gone: "お店の 品物が 入れ替わりました", price: "値段が 合いませんでした", own: "その コスメは もう 持って いる", max: "その コスメは もう Ⅲ まで 進化して いる", give: "配信の 画面が 景品を 渡せませんでした" };
-export const MONEY = /^(room\.move$|shop\.|hideout\.up$|bench\.|trip\.collect$|trip\.start$|tame\.feed$|tame\.research$|tame\.extract$|trader\.|task\.|req\.|pet\.respec$|pet\.rejob$|pet\.unlock$|td\.revive$|td\.board$|money\.|arena\.duel$|arena\.mduel$|arena\.tduel$|prize\.)/;   // 玉か アメジストが うごく やること（答えに いまの 数を つける）
+export const MONEY = /^(room\.move$|shop\.|hideout\.up$|bench\.|trip\.collect$|trip\.start$|lk\.collect$|lk\.start$|tame\.feed$|tame\.research$|tame\.extract$|trader\.|task\.|req\.|pet\.respec$|pet\.rejob$|pet\.unlock$|td\.revive$|td\.board$|money\.|arena\.duel$|arena\.mduel$|arena\.tduel$|prize\.)/;   // 玉か アメジストが うごく やること（答えに いまの 数を つける）
 // 画面へ 送る 持ち物：鑑定して いない スフィアは 中身（OP・★）を 送らない（ガラクの 鑑定で 見える）
 const ownView = (own) => (own && Array.isArray(own.spheres) && own.spheres.some((x) => !x.known) ? { ...own, spheres: own.spheres.map((x) => (x.known ? x : { uid: x.uid, did: x.did, known: false })) } : own);
 const PLANS = {
@@ -120,6 +121,7 @@ export class Viewer {
     if (rec.stock && (rec.stock.send || (rec.stock.q && Object.keys(rec.stock.q).length)) && this.env.MARKET) { await stockFlush(this, rec); await this.save(rec); }   // 株の 売り上げの 送りそこね（!換金 など act の 外で 数えた 分も）
     if (rec.trips.some((t) => t.calc) && (await this.state.storage.getAlarm()) == null) await this.state.storage.setAlarm(Date.now());   // 派遣の 計算が 止まって いたら もう 1 回
     else if (rec.loop && rec.loop.on && (await this.state.storage.getAlarm()) == null) { const t = rec.trips.find((x) => !x.done); if (t) await this.state.storage.setAlarm(Math.max(Date.now(), t.end)); }   // 周回の アラームが 止まって いたら
+    await this.lkArm(rec);   // 個人ロッカーの 計算・周回の アラーム（止まって いたら）
     return rec;
   }
 
@@ -129,8 +131,13 @@ export class Viewer {
   async alarm() { const job = await this.run(() => this.calc()); if (job && job.bzMeet) await this.bzMeetRemote(job.bzMeet); }
   async calc() {
     const bz = await this.state.storage.get("bzsim"); if (bz && !bz.done) return this.bzCalc(bz);   // ボーダーゾーン（派遣とは 同時に 出られない）
-    if (bz && bz.tick) return this.bzTick(bz);   // 出撃中の 見回り（ばったり。1 分ごと）
-    const sim = await this.state.storage.get("sim"); if (!sim) return this.loopTick();
+    const sim = await this.state.storage.get("sim");
+    if (!sim) {   // 個人ロッカーの 計算（ペットの 派遣の あと・ボーダーゾーンの 見回りの 前。見回りが 1 分ごとに 鳴る あいだも 進む）
+      const ls = [...(await this.state.storage.list({ prefix: "lsim:" })).entries()];
+      if (ls.length) return this.lkCalc(ls[0][0], ls[0][1]);
+    }
+    if (bz && bz.tick) { const job = await this.bzTick(bz); await this.lkTick(); return job; }   // 出撃中の 見回り（ばったり。1 分ごと）。ロッカーの 周回も
+    if (!sim) { await this.loopTick(); await this.lkTick(); return; }
     if (!tripCalc(sim, 1)) { await this.state.storage.put("sim", sim); await this.state.storage.setAlarm(Date.now()); return; }
     const rec = await this.load();   // 記録を 読むのは 終わった ときだけ
     if (rec && tripDone(rec, sim)) {
@@ -138,6 +145,7 @@ export class Viewer {
       const iv = invadeRelay(rec, sim); if (iv && !hidden(await this.env.DB.get("gate", "json"), rec.id)) await this.relay("pvp", iv);   // 侵入の 戦い：配信中なら 帯で
       await this.state.storage.delete("sim");
       if (t && rec.loop && rec.loop.on) await this.state.storage.setAlarm(Math.max(Date.now(), t.end));   // 周回：帰る 時間に うけとって つぎへ
+      await this.lkArm(rec);   // 個人ロッカーの 周回・計算（ペットの 計算の あいだに 上書きされた ぶん）
       return;
     }
     await this.state.storage.delete("sim");
@@ -202,6 +210,37 @@ export class Viewer {
     await this.relay("put", relayEntry(rec, rec.trips[rec.trips.length - 1]));
     const en = await this.encounter(rec, rec.trips[rec.trips.length - 1], Date.now());   // 周回でも 派遣先で ばったり
     if (en) for (const e of en.earn) await this.earn(rec, e.kind, e.d, "enc");
+  }
+
+  // ---------- 個人ロッカー（なかまだけの 派遣。2026-12-01）----------
+  // 計算：枠ごとの sim（"lsim:枠"）を 戦い 1 回ずつ。終わったら 記録へ。侵入は 起きるが 配信の 帯には 出さない・遭遇戦と 中継の 一覧にも 出さない（鹿さんの カード）
+  async lkCalc(key, sim) {
+    if (!tripCalc(sim, 1)) { await this.state.storage.put(key, sim); await this.state.storage.setAlarm(Date.now()); return; }
+    const rec = await this.load();
+    if (rec && lkDone(rec, sim)) await this.save(rec);
+    await this.state.storage.delete(key);
+    await this.state.storage.setAlarm(Date.now());   // もう 1 回：ほかの 枠の 計算・ボーダーゾーンの 見回り・周回へ（それぞれが 自分の アラームを かけなおす）
+  }
+  // 周回の アラーム：帰って きた 枠を うけとって また 出発（画面を とじて いても）
+  async lkTick() {
+    const rec = await this.load(), now = Date.now(); if (!rec || !rec.lk) return;
+    let changed = false;
+    for (const k of lkSlots(rec)) {
+      const s = lkLoopStep(rec, k, now, Math.floor(rand() * 2 ** 31)); if (!s) continue;
+      changed = true; await this.mythic(rec, s.t);
+      for (const e of s.r.earn || []) await this.earn(rec, e.kind, e.d, "lk.loop");
+      if (s.next && s.next.ok) await this.state.storage.put("lsim:" + k, s.next.sim);
+    }
+    if (changed) await this.save(rec);
+    await this.lkArm(rec);
+  }
+  // ロッカーの アラーム：計算の 箱が あれば いま・周回は 帰る 時間。いまの アラームより 早い ときだけ かける（ペットの 派遣・ボーダーゾーンの アラームを 消さない）
+  async lkArm(rec) {
+    const now = Date.now(); let at = lkWake(rec, now);
+    if (lkSlots(rec).some((k) => (rec.lk.s[k].trips || []).some((t) => t.calc)) && (await this.state.storage.list({ prefix: "lsim:" })).size) at = now;   // 計算の 箱が ない 印だけの ときは 鳴らさない（鳴りつづけない ように）
+    if (at == null) return;
+    const cur = await this.state.storage.getAlarm();
+    if (cur == null || at < cur) await this.state.storage.setAlarm(at);
   }
 
   // 物を 渡す（{ furniture, mats, equip, credits, snacks, hideout }。lounge-game.js の give）
@@ -483,6 +522,17 @@ export class Viewer {
       r = tripCollect(rec, body, now); if (r.ok && t) { await this.relay("del", { id: rec.id, uid: t.uid }); await this.mythic(rec, t); }
       if (r.ok && g) { const nx = loopAfter(rec, g, r, now, Math.floor(rand() * 2 ** 31)); if (nx && nx.ok) { await this.loopGo(rec, nx); r.next = true; } }   // 周回中なら 自分で うけとっても つぎへ
     }
+    else if (body.a === "lk.start") {   // 個人ロッカー：なかまだけの 派遣（中継・遭遇戦には 出さない）
+      r = lkStart(rec, body, now, Math.floor(rand() * 2 ** 31));
+      if (r.sim) { await this.state.storage.put("lsim:" + r.k, r.sim); await this.state.storage.setAlarm(Date.now()); delete r.sim; }
+    }
+    else if (body.a === "lk.collect") {
+      const c = lkCollect(rec, body, now, Math.floor(rand() * 2 ** 31)); r = c.r;
+      if (r.ok && c.t) await this.mythic(rec, c.t);
+      if (c.next && c.next.ok) { await this.state.storage.put("lsim:" + body.k, c.next.sim); await this.state.storage.setAlarm(Date.now()); r.next = true; }
+    }
+    else if (body.a === "lk.loop") { r = lkLoopSet(rec, body, now); if (r.ok) await this.lkArm(rec); }
+    else if (body.a === "lk.seen") r = lkLoopSeen(rec, body);
     else if (body.a === "loop.set") r = loopSet(rec, body, now);
     else if (body.a === "loop.seen") r = loopSeen(rec); else if (body.a === "box.take") r = boxTake(rec, now); else if (body.a === "box.sell") r = boxSell(rec, jstDay(), now);   // あずかり箱の 素材を ぜんぶ 売る
     else if (body.a === "trader.sell") r = sellAct(rec, body, jstDay());
@@ -599,7 +649,7 @@ export class Viewer {
       pets: rec.pets.map((p, i) => { if (!p.type) return { ...p }; const build = fighterOf(p, rec);   // band：クローラーの 帯の 形（先頭の ペットだけ。M-031 ①）
         return { ...p, sp: { all: spTotal(p.lv), left: spTotal(p.lv) - spUsed(p) }, freeLeft: freeIsAuto(p) ? 0 : freeTotal(p.lv) - Object.values(p.free || {}).reduce((a, v) => a + v, 0), build, band: i ? null : bandOf(build), resetPrice: RESET_PRICE(p.lv) }; }),
       tamed: rec.tamed, party: rec.party, mine: mineView(rec, now), farmv: farmvView(rec, now), crawl: crawlView(rec), td: tdView(rec, now), eliteSubs: eliteSubs(rec), order: orderView(rec), ess: essView(rec), bz: { ...bzMe(rec, now), open: !bzLocked(rec, this.env), req: bzReqView(rec, now, bzReqOpen(rec, bzLocked(rec, this.env))), eco: ecoView(rec, bzReqOpen(rec, bzLocked(rec, this.env))) }, stock: { open: !stockLocked(rec, this.env), h: (rec.stock && rec.stock.h) || {} }, smelt: rec.smelt || [], saw: rec.saw || [], loop: rec.loop || null, lab: rec.lab, labQ: rec.labQ || [], hideout: rec.hideout, knob: rec.knob || {}, fac: facView(rec, now), credits: rec.credits, snacks: rec.snacks, tools: rec.tools, explore: rec.explore, seen: rec.seen, met: rec.met,
-      stash: { cap: stashCap(rec) }, equipCap: equipCap(rec), autoSell: rec.autoSell || null, trips: rec.trips.map((t) => tripView(t, now)), deeplink: deeplinkView(rec, jstDay(now)), desk: deskView(rec, now), req: { mine: rec.req.mine, sending: rec.req.out.length } };
+      stash: { cap: stashCap(rec) }, equipCap: equipCap(rec), autoSell: rec.autoSell || null, trips: rec.trips.map((t) => tripView(t, now)), lk: lkView(rec, now), deeplink: deeplinkView(rec, jstDay(now)), desk: deskView(rec, now), req: { mine: rec.req.mine, sending: rec.req.out.length } };
   }
 
   async fetch(req) {

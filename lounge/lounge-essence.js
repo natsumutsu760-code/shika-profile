@@ -2,8 +2,9 @@
 // 記録：rec.ess = { 種（ツリー id）：数 }。つくった ツリーは 研究ずみ（rec.lab）に 入る（研究・取り出しと 同じ。どの ペットでも サブツリーに 付けられる）
 // アメジストを 使わない ので 配信の 画面の 返事を 待たない（すぐ。鹿さんの 決め「すぐできる」2026-11-11）
 import { essYield, essPrice, essRecipe, essPlan, essWhy, essName, ESS_MAX } from "./essence.js";
+import { awayOf } from "./lounge-game.js";   // 出かけて いる 子（ペットの 派遣・個人ロッカーの 派遣。2026-12-01）
 
-const away = (rec, uid) => rec.trips.some((t) => !t.done && t.party.includes(uid));
+const away = (rec, uid) => awayOf(rec, uid);   // ペットの 派遣でも 個人ロッカーの 派遣でも（2026-12-01）
 const pendingBye = (unknown, uid) => unknown.some((u) => u.grant && u.grant.bye === uid);
 const pendingLab = (unknown, id) => unknown.some((u) => u.grant && (u.grant.lab === id || (u.grant.labQ && u.grant.labQ.tree === id)));
 // 〔C〕研究所（隠れ家の 施設）を 作って いる こと。画面が 研究所の 中（鹿さんの 決め「研究所にまとめる」）なので 門番も 同じ。売るは いつでも

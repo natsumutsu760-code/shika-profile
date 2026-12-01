@@ -446,6 +446,7 @@ export const FAC_EN = {   // 名前・説明（効果の 1 行は Lv で かわ�
   radio: ["Radio", "Pick up island signals and send a boat to other islands"],
   sawmill: ["Sawmill", "Turn logs from trees grown on the farm into boards"],   // 2026-11-11
   bzvault: ["Sample Vault", "Store Border Zone samples. Improves capacity, appraisal, courier and insurance"],   // 2026-11-27
+  locker: ["Personal Locker", "Slots to send companions on regular expeditions. Levels add slots and companions per slot"],   // 2026-12-01
 };
 export const SNACK_EN = { snack: "Taming Treat", snack3: "Special Treat" };
 export const PC_EN = ["PC", "Enter DEEP LINK/:. Just place it (no levels)"];

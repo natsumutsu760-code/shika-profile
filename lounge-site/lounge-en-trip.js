@@ -4,6 +4,12 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const P = (p, s) => p(s) || s;   // 名前（訳せなければ そのまま）
 
 export const WORDS = {
+  // 個人ロッカー：なかまだけの 派遣（2026-12-01）
+  "派遣に 送る 子": "Who to send", "枠 #": "Slot #", "帰って きた": "Returned", "送る なかま": "Companions to send", "# / # 体": "#1 / #2",
+  "なかまを えらびなおす": "Choose again", "送る なかまを えらんで": "Choose companions to send", "枠 # から 送り出す": "Send from Slot #",
+  "# 枠に # 体まで（外すと えらべる）": "Up to #2 per slot (remove one to choose another)", "送れる なかまが いない": "No companions can go", "出られない": "Can't go",
+  "パーティに いる #": "In the party #", "坑道で 掘って いる #": "Digging in the Mine #", "ペットと 出かけて いる #": "Out with your pet #", "ロッカーの 派遣に 出て いる #": "Out from the Locker #",
+  "集合住宅に 住んで いる #": "Living in the Apartments #", "ほかの 人の 集合住宅に 助けに 行って いる #": "Helping at someone's Apartments #", "まだ なかよしで ない #": "Not friends yet #",
   "出る 敵と 物を 見る": "See enemies and drops",   // 2026-11-05
   // 情報屋・運び屋（2026-11-11）
   "情報屋・運び屋": "Info broker & courier", "情報屋": "Info broker", "運び屋": "Courier", "# つ": "#", "クレジット #": "# credits",
@@ -59,6 +65,8 @@ export const WORDS = {
 };
 
 export const RULES = [
+  // 個人ロッカー：送れない わけ（門番の 文。名前 ＋ わけ。2026-12-01）
+  [/^(.+)は (まだ なかよしで ない|パーティに いる|ペットと 出かけて いる|ロッカーの 派遣に 出て いる|坑道で 掘って いる|集合住宅に 住んで いる|ほかの 人の 集合住宅に 助けに 行って いる)$/, (m, p) => `${P(p, m[1])}: ${{ "まだ なかよしで ない": "not friends yet", "パーティに いる": "in the party", "ペットと 出かけて いる": "out with your pet", "ロッカーの 派遣に 出て いる": "out from the Locker", "坑道で 掘って いる": "digging in the Mine", "集合住宅に 住んで いる": "living in the Apartments", "ほかの 人の 集合住宅に 助けに 行って いる": "helping at someone's Apartments" }[m[2]]}`],
   [/^(.+)で 状態異常を 防いだ$/, (m, p) => p(m[1]) && `Blocked a status ailment with ${p(m[1])}`], [/^(.+)で 立ちあがった$/, (m, p) => p(m[1]) && `Got back up with ${p(m[1])}`],   // 派遣の 道具（気つけ薬・起こし薬）
   [/^(.+)の つながった タスク #(\d+) の ごほうびで 行ける$/, (m, p) => `Unlocked by finishing task #${m[2]} in ${P(p, m[1])}'s chain`],
   [/^(.+)の 第 4 章の ごほうびで 行ける$/, (m, p) => `Unlocked by finishing ${P(p, m[1])}'s Chapter 4`],   // かくしの 行き先（canGo）
@@ -106,7 +114,7 @@ export const RULES = [
   [/^(.+)を さんぽ した$/, (m, p) => p(m[1]) && `Took a walk through ${p(m[1])}`], [/^(.+)で (.+)に おいかけられた$/, (m, p) => p(m[1]) && `Got chased by ${P(p, m[2])} in ${p(m[1])}`],
   [/^(.+)で ねた$/, (m, p) => p(m[1]) && `Slept in ${p(m[1])}`], [/^おきたら (\d+)たい たおしてた$/, (m) => `Woke up having beaten ${m[1]}`],
   [/^(.+)に まけてた$/, (m, p) => `Had lost to ${P(p, m[1])}`], [/^(.+)へ 配達に 行った$/, (m, p) => p(m[1]) && `Went to ${p(m[1])} on a delivery`],
-  [/^(\d+)たい たおした$/, (m) => `Beat ${m[1]}`], [/^(.+)で (.+)に つかまった$/, (m, p) => p(m[1]) && `Got caught by ${P(p, m[2])} in ${p(m[1])}`],
+  [/^(\d+)たい たおした$/, (m) => `Beat ${m[1]}`], [/^(.+)へ 出かけて きた$/, (m, p) => p(m[1]) && `Went out to ${p(m[1])}`], [/^(.+)で (.+)に つかまった$/, (m, p) => p(m[1]) && `Got caught by ${P(p, m[2])} in ${p(m[1])}`],   // 出かけて きた：個人ロッカーの なかまの 日記（2026-12-01）
   [/^(.+)は まあまあ$/, (m, p) => p(m[1]) && `${p(m[1])} was so-so`], [/^(.+)は むずかしい$/, (m, p) => p(m[1]) && `${p(m[1])} is hard`],
   [/^(.+)の かべを ほった$/, (m, p) => p(m[1]) && `Dug through a wall in ${p(m[1])}`], [/^(.+)が でた$/, (m, p) => p(m[1]) && `${p(m[1])} showed up`],
   [/^(.+)で ほったら (.+)の 上に でた$/, (m, p) => p(m[1]) && `Dug in ${p(m[1])} and popped up right on top of ${P(p, m[2])}`],

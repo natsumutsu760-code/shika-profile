@@ -164,7 +164,7 @@ const BANDS = [[1, 9], [10, 19], [20, 29], [30, 99]];
 const bandOf = (c) => BANDS.findIndex(([a, b]) => c.lv >= a && c.lv <= b);
 // 掘らせられる 子：パーティに いない・出かけて いない・掘って いない
 function freeKids() {
-  const busyU = new Set([...(ME.party || []), ...(ME.trips || []).filter((t) => !t.done).flatMap((t) => t.party || []), ...FV.mine.on.map((w) => w.uid)]);
+  const busyU = new Set([...(ME.party || []), ...[...(ME.trips || []), ...(((ME.lk && ME.lk.s) || []).flatMap((S) => S.trips || []))].filter((t) => !t.done).flatMap((t) => t.party || []), ...FV.mine.on.map((w) => w.uid)]);   // 個人ロッカーの 派遣も（2026-12-01）
   return (ME.tamed || []).filter((c) => !busyU.has(c.uid));
 }
 function mineSide() {

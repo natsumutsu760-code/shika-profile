@@ -161,7 +161,7 @@ const catOf = (tree) => (ENEMY_TREES[tree] || {}).rank || "通常";
 // 門番の 記録を 画面の 形に。抽出できない 子（パーティ・出かけて いる・坑道）は わけを 付けて うすく
 function load(m) {
   ME = m;
-  const away = new Set((m.trips || []).filter((t) => !t.done).flatMap((t) => t.party || []));
+  const away = new Set([...(m.trips || []), ...(((m.lk && m.lk.s) || []).flatMap((S) => S.trips || []))].filter((t) => !t.done).flatMap((t) => t.party || []));   // 個人ロッカーの 派遣も（2026-12-01）
   const mine = new Set(((m.mine && m.mine.on) || []).map((w) => w.uid));
   S.all = (m.tamed || []).map((c) => { const inParty = (m.party || []).includes(c.uid);
     return { ...c, inParty, lock: inParty ? "パーティ" : away.has(c.uid) ? "出かけて いる" : mine.has(c.uid) ? "坑道" : "" }; });

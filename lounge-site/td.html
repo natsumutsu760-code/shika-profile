@@ -1340,7 +1340,8 @@ async function loadHelp() {
 function towerHTML(close) {
   const seg = `<div class="seg"><button class="${S.tsub !== "help" ? "on" : ""}" data-tsub="note">通知<b>${NOTES.length}</b></button><button class="${S.tsub === "help" ? "on" : ""}" data-tsub="help">手伝い${HL && HL.length ? `<b>${HL.length}</b>` : ""}</button></div>`;
   if (S.tsub === "help") {
-    const kids = LIVE ? (LASTME?.tamed || []).filter((c) => c && c.uid && c.tree && !(TD?.lent || {})[c.uid] && !(TD?.dead || []).includes(c.uid)) : [{ uid: "k1", tree: "e_shipcat", name: "迷子の船猫", lv: 38 }, { uid: "k2", tree: "e3_moonrabbit", name: "月うさぎ", lv: 44 }];
+    const lkOut = new Set(((LASTME?.lk && LASTME.lk.s) || []).flatMap((S) => S.trips || []).filter((t) => !t.done).flatMap((t) => t.party || []));   // 個人ロッカーの 派遣に 出て いる 子は 送れない（2026-12-01）
+    const kids = LIVE ? (LASTME?.tamed || []).filter((c) => c && c.uid && c.tree && !(TD?.lent || {})[c.uid] && !(TD?.dead || []).includes(c.uid) && !lkOut.has(c.uid)) : [{ uid: "k1", tree: "e_shipcat", name: "迷子の船猫", lv: 38 }, { uid: "k2", tree: "e3_moonrabbit", name: "月うさぎ", lv: 44 }];
     const list = HL == null ? `<p class="full">読みこんで います…</p>` : !HL.length ? `<p class="full">いまは 募集が ない</p>` : HL.map((h) => `<div class="card"><div class="t"><b>${esc(h.name)} の 防衛</b><span class="stars" aria-label="強さ ${h.strength}">${"★".repeat(h.strength)}${"☆".repeat(5 - h.strength)}</span></div>
       <div class="foes">${h.foes.slice(0, 6).map((id) => `<img src="${spriteURL(id)}" alt="">`).join("")}<span>Lv${h.lv}</span></div>
       <div class="from"><span>手伝い ${h.n} / ${h.max}</span>・<span>守りきると 報酬の 4 割</span></div>

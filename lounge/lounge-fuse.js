@@ -2,10 +2,11 @@
 // tame.fuse：なかよしの なかま 2 体（Lv10 以上・♂ × ♀）から 子を 1 体。親は いなく なる（付けて いた 装備は 持ち物に のこる）
 // tame.sp：なかまの スキルポイントを 手で 振る（振った 分は もどせない）・自動の 入り切り
 import { candidates, skillOptions, makeChild, canFuse, TWIN_RATE, SNACK_NEED, rankOf, spSplit, treesOf, TREE_FULL, SUB_MAX } from "./game.js";
+import { awayOf } from "./lounge-game.js";   // 出かけて いる 子（ペットの 派遣・個人ロッカーの 派遣。2026-12-01）
 
 const newUid = (rec, p) => p + (++rec.uidN).toString(36);
 const full = (c) => c.gauge >= SNACK_NEED[rankOf(c)];
-const away = (rec, uid) => rec.trips.some((t) => !t.done && t.party.includes(uid));
+const away = (rec, uid) => awayOf(rec, uid);   // ペットの 派遣でも 個人ロッカーの 派遣でも（2026-12-01）
 
 // 配合する。b：{ pa, pb：親の uid（a は やることの 名前なので 使わない）, child：子の 種族（候補から）, subs：受けつぐ サブスキル（2 つまで） }
 // leave(uid)：たしかめが すんで、親が いなく なる 前に 呼ぶ（坑道で 掘って いた 分を 渡す など）

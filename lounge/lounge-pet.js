@@ -10,6 +10,7 @@ import { sale } from "./lounge-stock.js";
 import { UNIQUE_MAX } from "./unique-equip.js";   // ユニーク装備は 1 匹に 2 つまで（鹿さんの 決め、2026-10-26。2026-11-05 に 門番で 守る ように した）
 import { detailOpen, detailPct, nutOf } from "./nutrition.js";   // 栄養の 詳細ステータスを 戦いへ（A15）
 import { PETS, PLANS, gambitSlots, SHAPE, SP_PER_LV, SET_SLOTS, TREE_SLOTS, PASSIVE_SLOTS, passiveSet, FREE_PER_LV, BASE_STATS, canTake, autoTake, learned, growthStats, freeAlloc, freeIsAuto, ENEMY_TREES, SKILL, EFFECTS, COND_TEXT, baseOf, tamedOf, SLOTS, OLD_SLOT, withAtt, fighterPower, REC_MODES, REC_SCOPES, recommend, isBItem } from "./game.js";
+import { awayOf } from "./lounge-game.js";   // 出かけて いる 子（ペットの 派遣・個人ロッカーの 派遣。2026-12-01）
 
 export const RESET_PRICE = (lv) => lv * 100;   // 2 回目からの 振り直し・職業を かえる クレジット（前は 玉。2026-10-28 の 決め「振り直し Lv×100 を 同じ 数の クレジット」）
 export const STYLES = ["attack", "defense", "balance", "mp"];   // オートの 作戦：こうげき重視・防御重視・バランス・MP を大事に
@@ -26,7 +27,7 @@ const has = (m, k) => typeof k === "string" && Object.prototype.hasOwnProperty.c
 export const spTotal = (lv) => SP_PER_LV * (lv - 1);
 export const spUsed = (pet) => Object.values(pet.taken || {}).reduce((a, ids) => a + ids.reduce((b, id) => b + SP_OF[id], 0), 0);
 export const freeTotal = (lv) => FREE_PER_LV * (lv - 1);
-export const onTrip = (rec, uid) => rec.trips.some((t) => !t.done && t.party.includes(uid));
+export const onTrip = (rec, uid) => awayOf(rec, uid);   // ペットの 派遣でも 個人ロッカーの 派遣でも（2026-12-01）
 
 // 前の 記録に ない 物を 足す（前は いつも お手本どおりの 自動だった ので、職業ツリーに 自動で 取った ことに する）
 export function ensurePet(pet) {
