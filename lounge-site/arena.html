@@ -497,7 +497,8 @@ main.addEventListener("click", async (e) => {
     if (d.part === "3" && !S.T) { const r = await busy(b, () => act("arena.tview"), "よんで います…"); if (!r.ok) return toast(r.why || "できませんでした"); S.T = r; }
     S.part = d.part; urlNow(); return render();
   }
-  if (d.do === "tpick") { await needList(); S.pick = { for: "team", type: "all", sort: "pow", sel: [...((S.T && S.T.team) || [])] }; return render(); }
+  // 前の 3 体の うち、いま なかまに いる 子だけ 残す（配合などで いなく なった 子・復活待ちの 子が えらんだ まま 残り、外せず 入れかえられなかった。2026-12-01 おたこまるさんの 報告 #22）。一覧は 読み直す
+  if (d.do === "tpick") { S.list = null; await needList(); const have = new Set((S.list || []).map((c) => c.uid)); S.pick = { for: "team", type: "all", sort: "pow", sel: ((S.T && S.T.team) || []).filter((u) => have.has(u)) }; return render(); }
   if (d.do === "tdone") {
     const r = await busy(b, () => act("arena.tteam", { uids: S.pick.sel }), "えらんで います…");
     if (!r.ok) return toast(r.why || "できませんでした");
