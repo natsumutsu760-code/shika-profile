@@ -7,7 +7,6 @@ import { hidden } from "./lounge-gate.js";   // 玉か アメジストが うご
 import { supportApi } from "./lounge-support.js";   // おたこまるさん 専用の 窓口（チャット）
 import { fxdeskApi } from "./lounge-fxdesk.js";   // FX の 窓口（Discord の /fx → FX の Claude。2026-11-20）
 import { progressApi } from "./lounge-progress.js";   // 開発の 進み具合（鹿物語の ランキングの 窓・工事中の 画面）
-import { MAT_NAME } from "./materials.js";   // 素材を 送る 口（/api/grant）で 知って いる 素材だけ 通す（2026-12-03）
 const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const viewer = (env, id) => env.VIEWER.get(env.VIEWER.idFromName("v:" + id));
 const post = (stub, path, body) => stub.fetch("https://viewer" + path, { method: "POST", body: JSON.stringify(body) });
@@ -93,31 +92,6 @@ async function checkAu(req, env, url) {
   return out({ ...m, order: order.slice(0, 5).map(([pid]) => pid), more: order.slice(5).map(([pid]) => pid), recs });
 }
 
-// 素材を 1 人に 送る 口（2026-12-03 鹿さん「1個送ってください。」：競りの 品が 倉庫から 消えた 人への 補填）
-//   POST /api/grant  { id: <Twitch の id>, mats: [{ id, q, n }], why: <わけ>, mid: <送る 番号> }。門番の 鍵（UPLOAD_KEY）。送るのは 鹿さんの 言葉で 決まった 時だけ（Claude が 決めて 送らない）
-//   人の 記録の 受け取り口（Viewer の /inbox。市場の 送る 箱と 同じ 道）に 渡す：同じ mid は 1 回だけ 入る（2 重に ならない）・倉庫が いっぱいなら あずかり箱へ
-//   素材は 表に ある 物・1 回 5 しゅるい・1 しゅるい 99 こ まで〔C〕。買った しるし b を つける〔C〕（タスクの 納品には 使えない。競りで 買った 物と 同じ）。記録の ない 人には 送らない
-//   送った 前と あとの 倉庫・あずかり箱の 数を 返し、KV の grant-log に 50 件 のこす
-async function grantMats(req, env) {
-  const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-  if (req.method !== "POST") return out({ error: "method" }, 405);
-  if (!(await obsKey(req, env))) return out({ error: "key" }, 401);
-  const b = await req.json().catch(() => null), id = String((b && b.id) || ""), mid = String((b && b.mid) || "");
-  const mats = Array.isArray(b && b.mats) ? b.mats : [], why = String((b && b.why) || "").trim().slice(0, 80);
-  if (!ID_RE.test(id) || !/^[\w-]{6,40}$/.test(mid) || !why || !mats.length || mats.length > 5) return out({ ok: false, why: "id・mid（6〜40 文字）・why・mats（1〜5）を わたして" }, 400);
-  for (const m of mats) if (!m || typeof m.id !== "string" || !Object.prototype.hasOwnProperty.call(MAT_NAME, m.id) || !Number.isInteger(m.q ?? 0) || (m.q ?? 0) < 0 || (m.q ?? 0) > 5 || !Number.isInteger(m.n) || m.n < 1 || m.n > 99) return out({ ok: false, why: "素材は 表に ある id・q 0〜5・n 1〜99" }, 400);
-  const give = { mats: mats.map((m) => ({ id: m.id, q: m.q ?? 0, n: m.n, b: 1 })) }, ids = [...new Set(give.mats.map((m) => m.id))].join(",");
-  const look = async () => (await viewer(env, id).fetch("https://viewer/au-audit?" + new URLSearchParams({ lids: "-", ids }))).json();
-  let before, j, after;
-  try { before = await look(); } catch (e) { return out({ ok: false, why: "記録に つながらない" }, 502); }
-  if (!before || !before.ok) return out({ ok: false, why: "その 人の 記録が ない" }, 404);
-  try { j = await (await viewer(env, id).fetch("https://viewer/inbox", { method: "POST", body: JSON.stringify({ to: id, mid: "grant:" + mid, give, why: "grant:" + why }) })).json(); } catch (e) { return out({ ok: false, why: "記録に つながらない" }, 502); }
-  try { after = await look(); } catch (e) { after = null; }
-  const pick = (r) => (r ? { mats: r.mats, box: r.box } : null);
-  if (j && j.ok) { const log = (await env.DB.get("grant-log", "json").catch(() => null)) || []; await env.DB.put("grant-log", JSON.stringify([{ at: Date.now(), id, mid, mats: give.mats, why }, ...log].slice(0, 50))); }
-  return out({ ok: !!(j && j.ok), before: pick(before), after: pick(after) });
-}
-
 // h：{ enter, enterSoon, displayName } を worker.js から わたす
 export async function loungeApi(req, env, url, h) {
   if (url.pathname.startsWith("/api/support")) return supportApi(req, env, url, h);
@@ -125,7 +99,6 @@ export async function loungeApi(req, env, url, h) {
   if (url.pathname === "/api/progress") return progressApi(req, env, url);
   if (url.pathname === "/api/nebpet") return nebApi(req, env, url);   // ネビュラの 帯（OBS の 鍵）
   if (url.pathname === "/api/check/au") return checkAu(req, env, url);   // 競りの 確かめの 口（門番の 鍵。2026-12-03）
-  if (url.pathname === "/api/grant") return grantMats(req, env);   // 素材を 1 人に 送る 口（門番の 鍵。鹿さんの 言葉で 決まった 時だけ。2026-12-03）
   if (url.pathname === "/api/me" && req.method === "GET") {
     const e = await h.enter(req, env); if (e.res) return e.res;
     const stub = viewer(env, e.who.id);
