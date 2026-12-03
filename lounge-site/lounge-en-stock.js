@@ -23,6 +23,16 @@ export const WORDS = {
   "取引所に つないで います …": "Connecting to the exchange…", "取引所に つながらない": "Can't reach the exchange", "準備中（トークンは、公開まで もう 少し お待ちください）": "Coming soon (tokens open shortly)",
   "会社を えらんで": "Pick a company", "トークンの 数は 1〜1000": "Tokens: 1–1000", "取引所が こたえませんでした。つぎに 開いた ときに 決まります": "The exchange didn't answer. It will settle next time you open it.",
   "前の 取引の 返事を 待って いる（取引所が こたえません）": "Waiting on your last trade (the exchange isn't answering)", "返事が とどかなかったので 取り消した": "Cancelled (no reply)",
+  // レバレッジと セレナ信託の 借り入れ（門番 lounge-stock.js・lounge-loan.js の 返事。2026-12-03）
+  "倍率は 1・2・3・5・10": "Leverage: 1, 2, 3, 5 or 10×",
+  // レバレッジの 画面（deeplink-stock.js。2026-12-03）
+  "倍率": "Leverage", "# 倍": "#×", "# 倍 ×#": "#× · #", "最大 #": "Max #", "基準 #": "Base #", "証拠金の 残り #": "Margin left #", "レバレッジ": "Leveraged",
+  "買う：証拠金 # ＋ 手数料 #": "Buy: margin # + fee #", "買う：証拠金 # ＋ 手数料 #　売る：およそ #": "Buy: margin # + fee #   Sell ≈ #", "買う：証拠金 # ＋ 手数料 #　売る：引かれる #": "Buy: margin # + fee #   Sell: lose #",
+  "# クレジット分を # 倍で": "# credits' worth at #×",
+  "基準より 下がると 毎晩 #:# に 証拠金から 引かれる（足りなければ クレジット → 借金）": "Below the base, the drop comes out of your margin every night at 22:00 (then credits → debt)",
+  "値の 下がりで 引かれた": "Lost to price drops", "（#/# #:#）・値の 下がりで 引かれた": "(#/# #:#) · Lost to price drops",
+  "#/# の 夜：値が 下がり、証拠金で 足りない # を クレジットから 引いた": "Night of #/#: prices fell and # beyond your margin came out of your credits",
+  "#/# の 夜：値が 下がり、証拠金で 足りない # を クレジットから 引いた（うち 借金 #）": "Night of #/#: prices fell and # beyond your margin came out of your credits (# of it as debt)", "借りる 額を 入れて": "Enter an amount to borrow", "返す 額を 入れて": "Enter an amount to repay", "借金は ない": "You have no debt",
 };
 export const RULES = [
   [/^(.+)、24 時間で (\d+)% (上昇|下落)（(.+)）$/, (m, p) => { const a = p(m[1]), b = p(m[4]); return a && b ? `${a} ${m[3] === "上昇" ? "up" : "down"} ${m[2]}% in 24h (${b})` : null; }],
@@ -35,4 +45,12 @@ export const RULES = [
   [/^持って いる トークンが 足りない（([\d,]+)）$/, (m) => `You don't have that many tokens (${m[1]})`],
   [/^足りない：クレジット あと ([\d,]+)$/, (m) => `Not enough: ${m[1]} more credits`],
   [/^クレジットが 足りない：あと ([\d,]+)$/, (m) => `Not enough credits: ${m[1]} more`],
+  // レバレッジの 売り買いの 知らせ（deeplink.html。2026-12-03）
+  [/^(買った|売った)：([A-Z]+) ([\d,]+) トークン（(\d+) 倍・1 トークン ([\d.]+)・(払った|引かれた|もらった) ([\d,]+)）(?:　借金 ＋([\d,]+))?$/, (m) => `${m[1] === "買った" ? "Bought" : "Sold"}: ${m[2]} ${m[3]} tokens (${m[4]}× · ${m[5]} each · ${m[6] === "もらった" ? "got" : m[6] === "払った" ? "paid" : "lost"} ${m[7]})${m[8] ? ` · debt +${m[8]}` : ""}`],
+  [/^クレジットが 足りない：あと ([\d,]+)（証拠金 ([\d,]+) ＋ 手数料 ([\d,]+)）$/, (m) => `Not enough credits: ${m[1]} more (margin ${m[2]} + fee ${m[3]})`],
+  [/^1 社 ([\d,]+) トークンまで（レバレッジの 分と 合わせて。いま ([\d,]+)）$/, (m) => `Up to ${m[1]} tokens per company, leveraged included (you have ${m[2]})`],
+  [/^(\d+) 倍の 持ち分が 足りない（([\d,]+)）$/, (m) => `Not enough ${m[1]}× position (${m[2]})`],
+  [/^借りられるのは あと ([\d,]+)（借金は 合わせて ([\d,]+) まで）$/, (m) => `You can borrow ${m[1]} more (total debt up to ${m[2]})`],
+  [/^借金が ([\d,]+) に とどいて いる（返すと また 借りられる）$/, (m) => `Your debt has reached ${m[1]} (repay to borrow again)`],
+  [/^クレジットが 足りない（([\d,]+) いる）$/, (m) => `Not enough credits (${m[1]} needed)`],   // 返済（lounge-loan.js）
 ];

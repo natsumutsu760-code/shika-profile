@@ -4,6 +4,7 @@
 //   !アメジスト交換〈玉 500 → 1〉だけ。前は ここで 玉か クレジット 5,000 で 買えた。2026-10-26 から 売れない）
 // 玉は 帳簿（viewer.js の charge）で 動かす。クレジットは 記録の 中（take で 引き、払えなかったら refund で もどす）
 import { sale } from "./lounge-stock.js";   // 株：!換金・!貸し玉の 量は ノクス仲介（ヨル）の 売り上げ（鹿さんの 決め「換金の 量で 株が 動く」）
+import { debtOf } from "./lounge-loan.js";   // セレナ信託の 借金が ある あいだは !貸し玉 できない（2026-12-03 鹿さんの カード 4）
 export const AME_PRICE = 500, SWAP_FEE = 0.1;   // AME_PRICE：鹿物語の !アメジスト交換の 値段（案内の 字だけ）
 export const CUR = ["balls", "credits"];
 export const SWAP_MAX = { coin: 1000000 };   // 1 回に わたせる 玉・クレジット
@@ -33,6 +34,7 @@ export function swapPlan(rec, b) {
 
 // ---------- 鹿物語の チャットの !換金・!貸し玉（2026-10-28 の 決め。docs/mono-link-economy.md）----------
 // 換金：玉 28 → 100 クレジット（非等価。借りて すぐ 換金すると 1 割ほど 損）・貸し玉：4 クレジット → 玉 1
+// 〔決〕セレナ信託の 借金（借り入れ・レバレッジの 足りない 分）が ある あいだは !貸し玉 できない（2026-12-03 鹿さんの カード 4。docs/mono-link-leverage.md）。!換金 は できる
 // 流れ：鹿物語が 玉を 先に 引く（換金）か 待つ（貸し玉）→ オーバーレイ → 部屋の 門番（Lounge の { t: "cash" }）→ ここ。答えで 鹿物語が 玉を 決める
 // 同じ 頼み（mid）は 何回 来ても 同じ 答え（rec.cash.done に のこす。返事が とどかなくて やりなおしても 2 重に しない）
 // open：MONO LINK の 公開（クレジットを みんな 0 に した あと）まで false。前に 換金すると 公開の ときに 消えて しまう ため（Claude の 案。開けるのは 鹿さんの OK）
@@ -53,6 +55,7 @@ export function cashDo(rec, b, open = CASH.open) {
   } else if (b.kind === "lend") {
     const cost = n * CASH.lend;
     if (!n) r = { ok: false, why: "借りる 玉の 数を 入れて" };
+    else if (debtOf(rec) > 0) r = { ok: false, why: `借金を 返すまで !貸し玉 は できない（セレナ信託の 借金 ${debtOf(rec).toLocaleString("ja-JP")}）` };   // 〔決〕借りた クレジットを 玉 → アメジストに 変えて 返さない 道を ふさぐ（カード 4「借金中は !貸し玉 できない」）
     else if (cost > (rec.credits || 0)) r = { ok: false, why: `クレジットが 足りない：あと ${(cost - (rec.credits || 0)).toLocaleString("ja-JP")}（玉 1 こ ${CASH.lend} クレジット）` };
     else { rec.credits -= cost; sale(rec, "NOX", cost); r = { ok: true, kind: "lend", balls: n, credits: cost }; }
   } else r = { ok: false, why: "こわれた 頼み" };

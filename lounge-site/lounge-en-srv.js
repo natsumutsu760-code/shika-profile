@@ -117,5 +117,6 @@ export const RULES = [
   [/^付けて いない アタッチメントが いっぱい（(\d+) こ）。いらない 物を すてて から$/, (m) => `Unattached attachments are full (${m[1]}). Discard some first`],
   [/^まだ できて いない（あと (\d+) 分）$/, (m) => `Not ready yet (${m[1]} min left)`],
   [/^換金は 玉 (\d+) こから（(\d+) 玉 → (\d+) クレジット）$/, (m) => `Cash-out starts at ${m[1]} balls (${m[2]} balls → ${m[3]} credits)`],
+  [/^借金を 返すまで !貸し玉 は できない（セレナ信託の 借金 ([\d,]+)）$/, (m) => `No !貸し玉 until you repay your debt (Serena Trust debt ${m[1]})`],   // 借金中は !貸し玉 できない（2026-12-03 カード 4）
   [/^クレジットが 足りない：あと ([\d,]+)（((?:行き先|保険料) [\d,]+(?:・(?:行き先|保険料) [\d,]+)?)）$/, (m, p) => `Not enough credits: ${m[1]} more (${m[2].split("・").map((x) => P(p, x)).join(" · ")})`],
 ];

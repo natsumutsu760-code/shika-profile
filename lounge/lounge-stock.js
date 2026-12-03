@@ -5,9 +5,15 @@
 //    値は 1 時間ごとに 決まる（stockAlarm。止まって いても 次に 読んだ ときに 追いつく）。配当は 毎晩 22:00、送る 箱（"o:"）で 人の 記録へ
 //    売り買いの クレジットは 人の 記録（Viewer）で 動かす。Market は 持ち株・値・上限を たしかめて、払う 数を 返す
 //    取引の 返事が とどかなかった ときは rec.stock.out に のこし、つぎに /stock/settle で たしかめる（したなら その 答え、して いなければ 取り消しの しるしを のこす）
-import { STOCKS, isCo, ST, salesPart, priceOf, tradePrice, tradeCost, noiseAt, minShares } from "./stocks.js";
+// ③ レバレッジ（2026-12-03 鹿さんの 頼みと カード 3 回。決まりは docs/mono-link-leverage.md）：stock.buy・stock.sell に x（倍率 1・2・3・5・10。1 は ふつう）
+//    持ち分は 1 人の 記録の lv { 会社: [{ x, n：持ち数, m：証拠金, b：基準（買った 値。下がった 晩だけ その 値に 下げる） }] }（同じ 会社・同じ 倍率は 1 つに まとめる）
+//    〔決〕毎晩 22:00、値が 基準より 下がって いれば 配当の 代わりに「下がった 分 × 持ち数」を 証拠金 → 持ち クレジットの 順で 引く。上がって いれば ふつうに 配当（持ち数 ぶん）
+//    証拠金で 足りない 分は 送る 箱の give.stockPull で 人の 記録へ（lounge-game.js の give が 持ち クレジット → セレナ信託の 借金に する。lounge-loan.js）
+//    売ると「証拠金の 残り ＋ 持ち数 ×（売値 − 基準）− 手数料」が 返る。マイナスなら 持ち クレジット → 借金から 引く（applyTrade）
+import { STOCKS, isCo, ST, LEV, levBuy, levSell, salesPart, priceOf, tradePrice, tradeCost, noiseAt, minShares } from "./stocks.js";
 import { baseOf } from "./equip.js";
 import { gaffPaid } from "./lounge-faction.js";   // サービスに 払った 額で グループの 好感度（2026-11-11）
+import { loanTake } from "./lounge-loan.js";   // レバレッジの 足りない 分は セレナ信託の 借金に（2026-12-03）
 
 const HOUR = 3600e3, JST = 9 * HOUR;
 const ymd = (ms) => new Date(ms + JST).toISOString().slice(0, 10);
@@ -56,7 +62,10 @@ export async function stockFlush(v, rec) {
   } catch (e) {}
 }
 const ask = async (v, path, body) => (await v.market().fetch("https://market/stock/" + path, body ? { method: "POST", body: JSON.stringify(body) } : undefined)).json();
-const applyTrade = (rec, j) => { if (!j || !j.ok) return; rec.credits = (rec.credits || 0) + j.credits; const S = (rec.stock ||= {}); S.h = j.h; if (j.n > 0) S.buyN = (S.buyN || 0) + 1; else S.sellN = (S.sellN || 0) + 1; };
+// j.credits が マイナス（レバレッジの 持ち分を 値が 下がって から 売った）なら 持ち クレジット → 借金の 順で 引く（〔決〕足りない 分は 借金）
+const applyTrade = (rec, j) => { if (!j || !j.ok) return; const S = (rec.stock ||= {});
+  if (j.credits >= 0) rec.credits = (rec.credits || 0) + j.credits; else { const t = loanTake(rec, -j.credits); if (t.debt) j.debt = t.debt; }
+  S.h = j.h; if (j.n > 0) S.buyN = (S.buyN || 0) + 1; else S.sellN = (S.sellN || 0) + 1; };
 // 前の 取引の 返事が とどいて いなければ たしかめる。まだ つながらなければ 答え（待つ）を 返す
 async function settle(v, rec) {
   const S = rec.stock; if (!S || !S.out) return null;
@@ -65,29 +74,31 @@ async function settle(v, rec) {
   if (j.done) { applyTrade(rec, j.r); return null; }
   return null;
 }
-// やること：stock.view（値・持ち株・ニュース）・stock.buy・stock.sell（{ co, n }）
+// やること：stock.view（値・持ち株・ニュース）・stock.buy・stock.sell（{ co, n, x }。x は 倍率 1・2・3・5・10。なければ 1 ＝ ふつう）
 export async function stockAct(v, rec, b, op) {
   if (!v.env.MARKET) return { ok: false, why: "取引所に つながらない" };
   await stockFlush(v, rec);   // 自分の 売り上げも 先に 入れる
   const w = await settle(v, rec); if (w) return w;
-  const view = async () => { try { const j = await ask(v, "view?id=" + encodeURIComponent(rec.id)); if (j.ok) (rec.stock ||= {}).h = j.mine.h; return j; } catch (e) { return null; } };
+  const view = async () => { try { const j = await ask(v, "view?id=" + encodeURIComponent(rec.id)); if (j.ok) { const S = (rec.stock ||= {}); S.h = j.mine.h; S.lv = j.mine.lv || []; } return j; } catch (e) { return null; } };
   if (b.a === "stock.view") { const j = await view(); return j ? { ok: true, stock: j } : { ok: false, why: "取引所に つながらない" }; }
   const co = isCo(b.co) ? b.co : null, n = Number.isInteger(b.n) && b.n >= 1 && b.n <= ST.cap ? b.n : 0;
   if (!co) return { ok: false, why: "会社を えらんで" };
   if (!n) return { ok: false, why: `トークンの 数は 1〜${ST.cap}` };
+  const x = b.x == null ? 1 : LEV.x.includes(b.x) ? b.x : 0;
+  if (!x) return { ok: false, why: "倍率は 1・2・3・5・10" };   // LEV.x と そろえる（英語の 辞書が ひとつづきの 文で 引く）
   // 取引の 番号は 門番が 数える 番号（tn）＋ 画面の op。op だけだと、門番が op を 忘れた あと（200 件）に 同じ op を 送ると、取引所（30 件 おぼえる）の 前の 答えで
   // クレジットが もう一度 ふえて しまう（2026-11-06 の 安全確認の 指摘）。tn は 記録を 保存する ときに 進むので、保存の 前に 止まって やり直した ときだけ 同じ 番号に なる
   const S = (rec.stock ||= {}); S.tn = S.tn ? S.tn + 1 : Date.now();   // はじめは 時刻（記録が リセットされても 前の 番号と 重ならない）
   const sell = b.a === "stock.sell", opid = rec.id + ":" + S.tn + ":" + op;
   let j;
-  try { j = await ask(v, "trade", { id: rec.id, name: rec.name, opid, co, n: sell ? -n : n, max: Math.max(0, rec.credits || 0) }); }
+  try { j = await ask(v, "trade", { id: rec.id, name: rec.name, opid, co, n: sell ? -n : n, x, max: Math.max(0, rec.credits || 0) }); }
   catch (e) { (rec.stock ||= {}).out = opid; return { ok: false, wait: true, why: "取引所が こたえませんでした。つぎに 開いた ときに 決まります" }; }
   if (!j.ok) return { ok: false, why: j.why };
   applyTrade(rec, j);
   const s = await view();
   // 主タスクに 数える できごと（門番が bump する）：買う・売る（co 付き）・買った 値より 高く 売る・ニュースに 出た 会社を 売り買い
   const ev = [{ type: j.n > 0 ? "stockBuy" : "stockSell", n: 1, co }, ...(j.n < 0 && j.gain > 0 ? [{ type: "stockGain", n: 1, co }] : []), ...(j.nw ? [{ type: "stockNews", n: 1, co }] : [])];
-  return { ok: true, co, n: j.n, price: j.price, paid: -j.credits, ...(j.gain != null ? { gain: j.gain } : {}), ...(s ? { stock: s } : {}), ev };
+  return { ok: true, co, n: j.n, x, price: j.price, paid: -j.credits, ...(j.m != null ? { margin: j.m } : {}), ...(j.debt ? { debt: j.debt } : {}), ...(j.gain != null ? { gain: j.gain } : {}), ...(s ? { stock: s } : {}), ev };
 }
 
 // ---------- Market（みんなで 1 つの 箱）----------
@@ -128,7 +139,14 @@ function newsAt(m, T) {
   }
   if (m.news.length > ST.news) m.news = m.news.slice(-ST.news);
 }
+// レバレッジの 持ち分（記録の lv）：数・画面に 渡す 形
+const lvOf = (r, co) => ((r.lv ||= {})[co] ||= []);
+const lvN = (r, co) => ((r.lv && r.lv[co]) || []).reduce((a, p) => a + p.n, 0);
+const lvTidy = (r, co) => { if (r.lv && r.lv[co] && !r.lv[co].length) delete r.lv[co]; if (r.lv && !Object.keys(r.lv).length) delete r.lv; };
+export const lvView = (r) => Object.entries((r && r.lv) || {}).flatMap(([co, ps]) => ps.map((p) => ({ co, x: p.x, n: p.n, m: p.m, b: p.b }))).sort((a, b) => (a.co < b.co ? -1 : a.co > b.co ? 1 : a.x - b.x));
+const r3 = (v) => Math.round(v * 1000) / 1000;
 // 配当（毎晩 22:00）：1 株 ＝ 22:00 までの 24 時間の 売り上げ × 5% ÷ 10,000。1 クレジット に 足りない 分は 次の 日へ もちこす
+// レバレッジの 持ち分〔決〕：値が 基準より 下なら 配当の 代わりに「下がった 分 × 持ち数」を 証拠金 → 持ち クレジット（give.stockPull）の 順で 引き、基準を その 値に 下げる。上なら 持ち数 ぶんの 配当
 async function payDiv(mk, K, h) {
   const m = K.m, T = h * HOUR, day = ymd(T);
   if (m.div && m.div.day === day) return;
@@ -137,10 +155,20 @@ async function payDiv(mk, K, h) {
   const st = mk.state.storage;
   let sent = 0;
   for (const [k, r] of await st.list({ prefix: "st:h:" })) {
-    if (!Object.values(r.h || {}).some((x) => x > 0)) continue;
-    const tot = Object.entries(r.h).reduce((a, [co, n]) => a + n * (per[co] || 0), 0) + (r.frac || 0), pay = Math.floor(tot + 1e-9);
-    r.frac = Math.max(0, tot - pay); r.last = { day, cr: pay };
-    if (pay > 0) { r.got = (r.got || 0) + pay; r.divN = (r.divN || 0) + 1; await st.put("o:st:" + day + ":" + r.id, { to: r.id, mid: "st:" + day + ":" + r.id, give: { credits: pay, stockDiv: { day, cr: pay } } }); sent++; }
+    if (!Object.values(r.h || {}).some((x) => x > 0) && !lvView(r).length) continue;
+    let tot = Object.entries(r.h || {}).reduce((a, [co, n]) => a + n * (per[co] || 0), 0) + (r.frac || 0), loss = 0, pull = 0;
+    for (const [co, ps] of Object.entries(r.lv || {})) for (const p of ps) {
+      const P = priceNow(m, co);
+      if (P < p.b) { const L = Math.ceil((p.b - P) * p.n - 1e-9), fm = Math.min(p.m, L); p.m -= fm; pull += L - fm; loss += L; p.b = P; }   // 下がった 晩：配当なし・証拠金から 引く・基準を 下げる
+      else tot += p.n * (per[co] || 0);   // 上がった（同じ）晩：持ち数 ぶんの 配当（倍率ぶん ふえる）
+    }
+    const pay = Math.floor(tot + 1e-9);
+    r.frac = Math.max(0, tot - pay); r.last = { day, cr: pay, ...(loss ? { loss, pull } : {}) };
+    const give = {};
+    if (pay > 0) { r.got = (r.got || 0) + pay; r.divN = (r.divN || 0) + 1; Object.assign(give, { credits: pay, stockDiv: { day, cr: pay } }); }
+    if (pull > 0) give.stockPull = { day, cr: pull };   // 証拠金で 足りない 分（人の 記録で 持ち クレジット → 借金）
+    if (loss) give.stockLv = lvView(r);                 // 証拠金と 基準が かわった（人の 記録の 写しを なおす）
+    if (Object.keys(give).length) { await st.put("o:st:" + day + ":" + r.id, { to: r.id, mid: "st:" + day + ":" + r.id, give }); sent++; }
     await st.put(k, r);
   }
   const top = STOCKS.map((s) => s.co).sort((a, b) => per[b] - per[a])[0];
@@ -188,17 +216,37 @@ export async function stockFetch(mk, url, b, now) {
     r.sid = b.sid; await st.put("st:h:" + id, r); await saveS(mk);
     return res({ ok: true });
   }
-  // 売り買い（Viewer の stockAct）。n > 0 は 買う・n < 0 は 売る。max：いま 持って いる クレジット。同じ opid は 1 回目の 答え
+  // 売り買い（Viewer の stockAct）。n > 0 は 買う・n < 0 は 売る。x：倍率（1 は ふつう。2・3・5・10 は レバレッジ）。max：いま 持って いる クレジット。同じ opid は 1 回目の 答え
   if (path === "trade") {
-    const co = isCo(b.co) ? b.co : null, n = Number.isInteger(b.n) && b.n !== 0 && Math.abs(b.n) <= ST.cap ? b.n : 0;
-    if (!id || typeof b.opid !== "string" || !b.opid.startsWith(id + ":") || !co || !n) return res({ ok: false, why: "こわれた 頼み" });
+    const co = isCo(b.co) ? b.co : null, n = Number.isInteger(b.n) && b.n !== 0 && Math.abs(b.n) <= ST.cap ? b.n : 0, x = b.x == null ? 1 : LEV.x.includes(b.x) ? b.x : 0;
+    if (!id || typeof b.opid !== "string" || !b.opid.startsWith(id + ":") || !co || !n || !x) return res({ ok: false, why: "こわれた 頼み" });
     const r = await holder(st, id), old = r.ops.find((x) => x[0] === b.opid);
     if (old) return res(old[1]);
-    const cur = r.h[co] || 0, avg = tradePrice(m.sp[co], m.z[co], m.f[co], n), cost = tradeCost(avg, n);
+    const cur = r.h[co] || 0, all = cur + lvN(r, co), avg = tradePrice(m.sp[co], m.z[co], m.f[co], n), cost = tradeCost(avg, n);
+    const P = x > 1 ? ((r.lv && r.lv[co]) || []).find((p) => p.x === x) : null;   // 答え（ops に 30 件 のこる）には 持ち分の 一覧を 入れない（記録を 大きく しない。画面は あとの view で）
     let out;
-    if (n > 0 && cur + n > ST.cap) out = { ok: false, why: `1 社 ${ST.cap.toLocaleString("ja-JP")} トークンまで（いま ${cur}）` };
+    if (n > 0 && all + n > ST.cap) out = { ok: false, why: `1 社 ${ST.cap.toLocaleString("ja-JP")} トークンまで（レバレッジの 分と 合わせて。いま ${all}）` };   // 〔決〕レバレッジでも 1,000 の まま
     else if (n > 0 && m.held[co] + n > ST.shares) out = { ok: false, why: `売りに 出て いる トークンが 足りない（あと ${ST.shares - m.held[co]}）` };
     else if (n > 0 && n * avg < ST.minBuy) out = { ok: false, why: `${ST.minBuy.toLocaleString("ja-JP")} クレジットから（いまの 値で ${minShares(priceNow(m, co))} トークン〜）` };   // 鹿さんの 決め（2026-11-06）
+    else if (n > 0 && x > 1) {   // レバレッジで 買う：証拠金 ＋ 手数料を 払う
+      const c = levBuy(avg, n, x);
+      if (c.cost > (+b.max || 0)) out = { ok: false, why: `クレジットが 足りない：あと ${(c.cost - (+b.max || 0)).toLocaleString("ja-JP")}（証拠金 ${c.m.toLocaleString("ja-JP")} ＋ 手数料 ${c.fee.toLocaleString("ja-JP")}）` };
+      else {
+        const p = P || (lvOf(r, co).push({ x, n: 0, m: 0, b: 0 }), lvOf(r, co).find((q) => q.x === x));
+        p.b = r3((p.b * p.n + avg * n) / (p.n + n)); p.n += n; p.m += c.m;
+        m.f[co] += n; m.held[co] += n;
+        out = { ok: true, co, n, x, price: r1(avg), credits: -c.cost, m: c.m, h: { ...r.h } };
+      }
+    }
+    else if (n < 0 && x > 1) {   // レバレッジの 持ち分を 売る：証拠金の 残り ＋ 持ち数 ×（売値 − 基準）− 手数料（マイナスも ある）
+      if (!P || P.n < -n) out = { ok: false, why: `${x} 倍の 持ち分が 足りない（${P ? P.n : 0}）` };
+      else {
+        const k = -n, s = levSell(P, k, avg);
+        P.m -= s.m; P.n -= k; if (!P.n) { r.lv[co] = r.lv[co].filter((q) => q !== P); lvTidy(r, co); }
+        m.f[co] += n; m.held[co] += n;
+        out = { ok: true, co, n, x, price: r1(avg), credits: s.back, gain: s.back - s.m, h: { ...r.h } };
+      }
+    }
     else if (n > 0 && cost > (+b.max || 0)) out = { ok: false, why: `クレジットが 足りない：あと ${(cost - (+b.max || 0)).toLocaleString("ja-JP")}` };
     else if (n < 0 && cur < -n) out = { ok: false, why: `持って いる トークンが 足りない（${cur}）` };
     else {
@@ -210,6 +258,7 @@ export async function stockFetch(mk, url, b, now) {
       const nw = m.news.some((x) => x.co === co && now - x.at < 864e5);   // この 会社が 24 時間 以内に ニュースに 出た（主タスク「ニュースに 出た 会社の トークンを、その 日の うちに 売り買い する」）
       out = { ok: true, co, n, price: r1(avg), credits: -cost, h: { ...r.h }, ...(gain != null ? { gain } : {}), ...(nw ? { nw: 1 } : {}) };
     }
+    if (out.ok && x > 1 && m.news.some((q) => q.co === co && now - q.at < 864e5)) out.nw = 1;   // レバレッジでも ニュースの 会社の 売り買いに 数える
     if (typeof b.name === "string" && b.name) r.name = b.name.slice(0, 40);
     r.ops = [...r.ops, [b.opid, out]].slice(-30);
     await st.put("st:h:" + id, r); if (out.ok) await saveM(mk);
@@ -228,7 +277,7 @@ export async function stockFetch(mk, url, b, now) {
   if (path === "view") {
     const r = id ? await st.get("st:h:" + id) : null;
     const list = STOCKS.map(({ co }) => { const hs = m.hist[co] || [], p = priceNow(m, co); return { co, p, p24: hs.length >= 24 ? hs[hs.length - 24] : hs[0] || p, hist: hs, held: m.held[co], div: m.div ? Math.round((m.div.per[co] || 0) * 1000) / 1000 : 0 }; });
-    return res({ ok: true, now, list, mine: r ? { h: r.h, c: r.c, last: r.last || null, got: r.got || 0, divN: r.divN || 0 } : { h: {}, c: {}, last: null, got: 0, divN: 0 }, news: m.news.slice(-12).reverse(), div: m.div ? { day: m.div.day, at: m.div.at } : null, nextDiv: nextDiv(now) });
+    return res({ ok: true, now, list, mine: r ? { h: r.h, c: r.c, lv: lvView(r), last: r.last || null, got: r.got || 0, divN: r.divN || 0 } : { h: {}, c: {}, lv: [], last: null, got: 0, divN: 0 }, news: m.news.slice(-12).reverse(), div: m.div ? { day: m.div.day, at: m.div.at } : null, nextDiv: nextDiv(now) });
   }
   return res({ error: "notfound" }, 404);
 }

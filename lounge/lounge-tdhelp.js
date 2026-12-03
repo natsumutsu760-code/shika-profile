@@ -61,7 +61,7 @@ export async function tdhAct(v, rec, b, now) {
     return { ok: true, n: j.n };
   }
   if (a === "td.def.start") {   // 募集が この 通知の ものなら 締めて、送られた 子を 防衛に
-    const note = T.notes && T.notes.list ? T.notes.list[b.i | 0] : null, H = T.help && note && T.help.k === note.k ? T.help : null;
+    const note = b.collect ? null : T.notes && T.notes.list ? T.notes.list[b.i | 0] : null, H = T.help && note && T.help.k === note.k ? T.help : null;   // 取り立ての 部隊（collect）には 助けを よべない〔C〕
     let help = [];
     if (H) { try { const j = await ask(v, "lock", { pid: H.pid, by: rec.id }); if (j.ok) help = j.helpers || []; } catch (x) { /* つながらなければ 手伝い なしで 始める（募集は 期限で 閉じる） */ } }
     const r = tdAct(rec, b, now);

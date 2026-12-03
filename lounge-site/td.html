@@ -201,6 +201,7 @@
   .moff { display:grid; gap:6px; margin-top:6px; text-align:left; } .moff > b { font:900 14px/1.3 var(--jp); color:var(--ink); }
   .moff button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-height:44px; padding:8px 12px; border-radius:12px; border:1.5px solid var(--line); background:#fff; font:900 13px/1.3 var(--jp); color:var(--ink); }
   .moff button:disabled { opacity:.5; }
+  .result .cwon { font:900 13px/1.4 var(--jp); color:#0E9A62; }   /* 取り立ての 部隊に 勝った 1 行 */
   .result .moff { justify-self:stretch; width:100%; } .result .moff > b { font:900 15px/1.3 var(--jp); text-align:center; }
   .result .moff .nm { font:900 13px/1.3 var(--jp); color:var(--ink); } .result .moff .mfx b { font:900 12px/1.35 var(--jp); color:#5B3FD0; }
   .filters { display:grid; gap:6px; padding:10px; border-radius:16px; background:var(--space); }
@@ -210,6 +211,14 @@
   .filters button.on { border-color:var(--ink); background:var(--ink); color:#fff; }
   .filters button b { font:600 12px/1 var(--num); margin-left:3px; }
   .list { display:grid; gap:8px; }
+  /* 取り立ての 部隊（2026-12-03）：ふつうの 通知と 分けて 赤い 札・住人の おびえ */
+  .card.collect { border-color:var(--coral); background:#FFF4F2; box-shadow:0 0 0 3px rgba(255,107,90,.12); } .card.collect .t b { color:#C2362A; }
+  .card.collect .clv { margin-left:auto; padding:3px 8px; border-radius:999px; background:var(--coral); color:#fff; font:600 13px/1 var(--num); }
+  .card.collect .from b { font:600 13px/1 var(--num); color:var(--ink); }
+  .card.collect .go.warn { background:var(--coral); border-color:var(--coral); color:#fff; }
+  .card.collect p { margin:0; } .card.collect .cdone { font:700 13px/1.3 var(--jp); color:#0E9A62; text-align:center; padding:8px 0; }
+  .card.collect .cnote { font:700 12px/1.4 var(--jp); color:var(--soft); } .card.collect .cnote a { color:#C2362A; white-space:nowrap; }
+  .fearw { margin:0 0 8px !important; padding:6px 10px; border-radius:10px; background:#FFF0EE; color:#C2362A; font:700 12px/1.4 var(--jp); }
   .item { display:grid; grid-template-columns:44px 1fr; gap:10px; align-items:center; padding:10px; border-radius:16px; border:1.5px solid var(--line); background:#fff; text-align:left; width:100%; }
   .item.on { border-color:var(--amber); background:#FFF8EA; }
   .item img { width:44px; height:44px; image-rendering:pixelated; }
@@ -469,6 +478,8 @@ const S = { mode: new URLSearchParams(location.search).has("def") ? "def" : "hom
 const LIVE = !["def", "bt", "full", "last", "sample"].some((k) => new URLSearchParams(location.search).has(k));   // 門番に つなぐ（保存される）。?sample（最初の アパートから）・?def ?bt ?full ?last は 保存しない 見本
 if (LIVE) firstCompose = false;   // 住人は 門番の 記録から（見本の 住人は 入れない）
 let TD = null;   // 門番の 返事の td（tdView）
+// 取り立ての 部隊（2026-12-03 鹿さんの 頼みと カード 3 回。docs/mono-link-leverage.md）：セレナ信託の 借金が 滞って いる あいだ 電波塔に 出る（ふつうの 通知とは 別）・住人の おびえ
+let COL = null, FEAR = 0;   // 門番の td.collect（{ lv, foes, from, debt, acc 払えなかった 利子, since, won }）・td.fear（満足度から 引いて いる 数）
 // ---------- 部屋と 家賃（M-039。鹿さんの カード 2026-11-15：上限 5 倍・相場を 超えた 1 段ごとに 毎日 −3・このセッションで ぜんぶ）----------
 // 家賃の 高さ（5 段）は 部屋ごと。相場（部屋に 見合う 段）は 家具・設備・広さの「部屋の 格」で 決まる（数は td-numbers.js・門番は td.price）
 const ROOMIN = {};   // 見本の 部屋の 家具・設備・家賃の 高さ（つなぐ ときは 門番の roomsIn）
@@ -521,6 +532,7 @@ function applyTd(td) {
     OCC[r.key] = who; r.who = who;
   }
   WANT.length = 0; for (const w of td.board.list) if (!w.taken) WANT.push(w);
+  COL = td.collect || null; FEAR = td.fear || 0;
   NOTES.length = 0;
   if (td.def && !LD) NOTES.push({ stale: true, id: td.def.id, t: "防衛の 途中で ぬけた", star: td.def.strength || 1, foes: (td.def.foes || []).map((f) => f.id), lv: "", win: 0, sg: 0, lose: 0 });
   for (const n of td.notes || []) { const W = rewardOf(n.strength, { won: true }), L = rewardOf(n.strength, { won: false });
@@ -897,8 +909,8 @@ function pathFrom(map, toL, from) { const out = [from]; let c = from; for (let k
 let LD = null;   // 門番に つないだ 防衛中の 記録
 const foeName = (id) => ENEMY_TREES[id]?.enemy || FOE_NAME[id] || "敵";
 const outRoom = (key) => { if (!LD) return false; const U = LD.st.units[key]; return !!U && (!!U.dead || (!!U.cell && !U.cell.startsWith("room:"))); };
-async function startLiveDef(i) {
-  const N = NOTES[i]; if (!N) return;
+async function startLiveDef(i, C) {   // C：取り立ての 部隊（td.def.start {collect:true}。結果は ふつうと 同じ td.def.end）
+  const N = C ? (COL && { t: "取り立ての 部隊", from: COL.from, star: COL.strength || 5, foes: COL.foes.map((f) => f.id), lvs: COL.foes.map((f) => f.lv), lv: `Lv${COL.lv}`, win: 0, sg: 0, lose: rewardOf(COL.strength || 5, { won: false }).take, collect: true }) : NOTES[i]; if (!N) return;
   if (N.stale) {   // 前の 防衛を おえる（負け あつかい）
     const r = await act("td.def.end", { id: N.id, turns: [] });   // 記録が ない ＝ 負け あつかい
     if (!r || !r.ok) { toast(r && /途中/.test(r.why || "") ? "始めて 3 分 たつと おえられます" : (r && r.why) || "できませんでした"); return; }
@@ -906,7 +918,7 @@ async function startLiveDef(i) {
   }
   const map = mapOf(), toL = distTo(map, map.lounge);
   if (toL.in == null) { toast("入口から ラウンジまで 道が つながって いない"); return; }
-  const r = await act("td.def.start", { i: NOTES.filter((n) => !n.stale).indexOf(N) });
+  const r = await act("td.def.start", C ? { collect: true } : { i: NOTES.filter((n) => !n.stale).indexOf(N) });
   if (!r || !r.ok) { toast((r && r.why) || "できませんでした"); return; }
   // 〔決〕門番の 写し（建物の 形・戦う 住人・MONO ペット）から 門番と 同じ 式で 戦いを 作る。写しの ない 古い 門番の ときだけ この 画面で 写しを 作る
   const D0 = r.def, P = LASTME?.pets?.[0];
@@ -1008,8 +1020,8 @@ function roundView(e, tg) {   // td-battle の 1 手 → 戦いの 画面（い�
   const fo = LD.st.units[e.foe[0]], p = cpos(fo && fo.cell);
   return { f: p ? p.f : 0, place: e.res.includes("pet") ? "プライベートラウンジ" : null, res, foes, steps };
 }
-function endHTML(r, won, deadV) {   // 結果の 窓の 中身（守りきって モジュールが 落ちたら 3 つから 1 つ えらぶ。M-047）
-  return `<p>クレジット <em>+${fmt(r.cr)}</em>${r.take ? `<br>取られた <em>−${fmt(r.take)}</em>` : ""}<br>シグナル <em>+${r.sig}</em>${r.mats ? `<br>素材 <em>${r.mats}</em>` : ""}${r.helpers ? `<br>手伝って くれた 子 <em>${r.helpers}</em>` : ""}</p>
+function endHTML(r, won, deadV) {   // 結果の 窓の 中身（守りきって モジュールが 落ちたら 3 つから 1 つ えらぶ。M-047）。取り立ての 部隊に 勝っても ふつうの 勝ちと 同じ 報酬（2026-12-03 鹿さん「敵を倒したら普通追剝ぐでしょ。」）
+  return `${r.collect && won ? `<p class="cwon">取り立ての 部隊を 追いかえした<br>きょうは 住人が おびえない</p>` : ""}<p>クレジット <em>+${fmt(r.cr)}</em>${r.take ? `<br>取られた <em>−${fmt(r.take)}</em>` : ""}<br>シグナル <em>+${r.sig}</em>${r.mats ? `<br>素材 <em>${r.mats}</em>` : ""}${r.helpers ? `<br>手伝って くれた 子 <em>${r.helpers}</em>` : ""}</p>
         ${deadV.length ? `<ul class="dead">${deadV.map((u) => `<li><img src="${spriteURL(u.id)}" alt=""><span><b>${u.name}</b><small>${u.mine ? "アメジストで 復活できる" : "部屋が 空いた"}</small></span></li>`).join("")}</ul>` : ""}
         ${won ? "" : `<p class="pet">MONO ペットは 倒れた だけ</p>`}${r.offer && r.offer.length ? `<div class="moff"><b>モジュールを 1 つ えらぶ</b>${r.offer.map((m, i) => `<button data-rpick="${i}"><span class="nm">${modName(m)}</span>${mfxHTML(m)}</button>`).join("")}</div>` : ""}<button class="go" data-back>もどる</button>`;
 }
@@ -1339,7 +1351,7 @@ async function loadHelp() {
   HV = v && v.ok ? v.post : null; HL = l && l.ok ? l.list : []; if (S.tab === "tower") renderPanel();
 }
 function towerHTML(close) {
-  const seg = `<div class="seg"><button class="${S.tsub !== "help" ? "on" : ""}" data-tsub="note">通知<b>${NOTES.length}</b></button><button class="${S.tsub === "help" ? "on" : ""}" data-tsub="help">手伝い${HL && HL.length ? `<b>${HL.length}</b>` : ""}</button></div>`;
+  const seg = `<div class="seg"><button class="${S.tsub !== "help" ? "on" : ""}" data-tsub="note">通知<b>${NOTES.length + (COL ? 1 : 0)}</b></button><button class="${S.tsub === "help" ? "on" : ""}" data-tsub="help">手伝い${HL && HL.length ? `<b>${HL.length}</b>` : ""}</button></div>`;
   if (S.tsub === "help") {
     const lkOut = new Set(((LASTME?.lk && LASTME.lk.s) || []).flatMap((S) => S.trips || []).filter((t) => !t.done).flatMap((t) => t.party || []));   // 個人ロッカーの 派遣に 出て いる 子は 送れない（2026-12-01）
     const kids = LIVE ? (LASTME?.tamed || []).filter((c) => c && c.uid && c.tree && !(TD?.lent || {})[c.uid] && !(TD?.dead || []).includes(c.uid) && !lkOut.has(c.uid)) : [{ uid: "k1", tree: "e_shipcat", name: "迷子の船猫", lv: 38 }, { uid: "k2", tree: "e3_moonrabbit", name: "月うさぎ", lv: 44 }];
@@ -1359,7 +1371,18 @@ function towerHTML(close) {
       <button class="go" data-note="${i}">${mine && hv && hv.n ? `迎え撃つ（手伝い ${hv.n} 体と）` : "迎え撃つ"}</button>
       ${!H && n.k != null ? `<button class="sm" data-hpost="${i}">手伝いを 募集</button>` : ""}</div>`;
   };
-  return `<h2>電波塔${close}</h2>${seg}<div class="list">${NOTES.map((n, i) => n.stale ? `<div class="card"><div class="t"><b>${n.t}</b></div><button class="go" data-note="${i}">おえる（負け）</button></div>` : note(n, i)).join("")}</div>`;
+  return `<h2>電波塔${close}</h2>${seg}<div class="list">${collectHTML()}${NOTES.map((n, i) => n.stale ? `<div class="card"><div class="t"><b>${n.t}</b></div><button class="go" data-note="${i}">おえる（負け）</button></div>` : note(n, i)).join("")}</div>`;
+}
+// 取り立ての 部隊の 札（ふつうの 通知の 上に 1 まい。手伝いの 募集は 出さない〔C〕・勝ったら ふつうの 強さ 5 の 勝ちと 同じ 報酬・勝った 日は 退く）
+function collectHTML() {
+  if (!COL) return "";
+  const W = rewardOf(COL.strength || 5), L = rewardOf(COL.strength || 5, { won: false });
+  return `<div class="card collect"><div class="t"><b>取り立ての 部隊</b><span class="clv">Lv${COL.lv}</span></div><div class="from"><span>${COL.from}</span>・借金 <b>${fmt(COL.debt)}</b></div>
+    <div class="foes">${COL.foes.slice(0, 6).map((f) => `<img src="${spriteURL(f.id)}" alt="">`).join("")}<span>敵 ${COL.foes.length} 体</span></div>
+    <div class="rw"><span>勝ち <b>+${fmt(W.cr)}</b>・シグナル <b>${W.sig}</b></span><span class="lose">負け <b>−${fmt(L.take)}</b></span></div>
+    <p class="cnote"><span>勝つと きょうは 住人が おびえない</span></p>
+    ${COL.won ? `<p class="cdone">きょうは 退いた（あした また 来る）</p>` : `<button class="go warn" data-collect>迎え撃つ</button>`}
+    <p class="cnote"><span>${COL.acc ? `払えなかった 利子 ${fmt(COL.acc)} を 返すと 消える` : "払えなかった 利子を 返すと 消える"}</span> <a href="deeplink.html?go=desk&tab=loan">会社の 窓口へ</a></p></div>`;   // 〔決〕滞りは 払えなかった 利子を ぜんぶ 返すと 消える（元金は 残って よい。カード 4）・窓口は 信託の 借り入れで 開く
 }
 // 増築の 窓（M-043。鹿さんの カード「不動産価値の画面」2026-11-16・システム担当の お願い 1）：タブで 建てる・不動産価値・設計図
 const SAMPLE_TD = { prop: { lv: 7, pts: 2430, cur: 2100, next: 2800, rent: 410000, wins: 9 }, first: { fl: 2, max: 3, cost: 30000, nextLv: 8 }, blocks: { used: 0, max: 0, nextLv: 15 }, bp: [2, 4], bpAt: {}, inv: { canopy: 1 },
@@ -1575,7 +1598,7 @@ $("floors").addEventListener("click", (e) => { const b = e.target.closest("[data
 function renderDock() {
   const def = S.mode === "def"; $("dock").hidden = def || !!S.place || !!S.mp;
   if (def || S.place || S.mp) return;
-  const items = [["res", "住人", IC.res, WANT.length + (LIVE && TD && TD.rent.days ? 1 : 0)], ["build", "増築", IC.build, TDX().modOffer ? 1 : 0], ["shop", "お店", IC.shop, 0], ["tower", "電波塔", IC.tower, NOTES.length]];   // お店：家具と 設備（2026-11-24 鹿さんの カード「下の ボタンに お店」）   // 増築の 丸：えらんで いない モジュール（M-047）
+  const items = [["res", "住人", IC.res, WANT.length + (LIVE && TD && TD.rent.days ? 1 : 0)], ["build", "増築", IC.build, TDX().modOffer ? 1 : 0], ["shop", "お店", IC.shop, 0], ["tower", "電波塔", IC.tower, NOTES.length + (COL && !COL.won ? 1 : 0)]];   // お店：家具と 設備（2026-11-24 鹿さんの カード「下の ボタンに お店」）   // 増築の 丸：えらんで いない モジュール（M-047）
   $("dock").innerHTML = items.map(([k, n, ic, c]) => `<button data-tab="${k}" class="${S.tab === k ? "on" : ""}" aria-expanded="${S.tab === k}">${ic}${n}${c ? `<span class="dot">${c}</span>` : ""}</button>`).join("");
 }
 $("dock").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; S.tab = S.tab === b.dataset.tab ? null : b.dataset.tab; S.spAsk = null; if (S.tab === "res") S.sub = "res"; if (S.tab === "tower") loadHelp(); hidePop(); renderDock(); renderPanel(); });
@@ -1593,7 +1616,7 @@ function renderPanel() {
       const cnt = (st) => all.filter((k) => st === "all" || RES[k].st === st).length;
       let ks = all.filter((k) => S.filt === "all" || RES[k].st === S.filt);
       ks.sort((a, b) => (S.sort === "sat" ? RES[a].sat - RES[b].sat : RES[b].lv - RES[a].lv));
-      el.innerHTML = head + `<div class="filters"><div class="row"><span>状態</span>${[["all", "ぜんぶ"], ...STS.map((s) => [s, s])].filter(([k]) => cnt(k) > 0).map(([k, n]) => `<button class="${S.filt === k ? "on" : ""}" data-filt="${k}">${n}<b>${cnt(k)}</b></button>`).join("")}</div>
+      el.innerHTML = head + (FEAR > 0 ? `<p class="fearw">取り立ての 部隊に おびえて 満足度 −${FEAR}（返済で もどる）</p>` : "") + `<div class="filters"><div class="row"><span>状態</span>${[["all", "ぜんぶ"], ...STS.map((s) => [s, s])].filter(([k]) => cnt(k) > 0).map(([k, n]) => `<button class="${S.filt === k ? "on" : ""}" data-filt="${k}">${n}<b>${cnt(k)}</b></button>`).join("")}</div>
         <div class="row"><span>ならべる</span>${[["sat", "満足度が 低い"], ["lv", "Lv"]].map(([k, n]) => `<button class="${S.sort === k ? "on" : ""}" data-sort="${k}">${n}</button>`).join("")}</div></div>
         <div class="list">${ks.map((k) => { const R = RES[k], r = roomOf(k); return `<button class="item ${S.picked?.who === k ? "on" : ""}" data-who="${k}"><img src="${spriteURL(R.id)}" alt=""><div><div class="nm"><b>${R.name}</b><small>Lv${R.lv}</small>${R.st !== "在宅" ? stChip({ st: R.st }) : ""}</div><div class="sub">${r.no}号室・${jobTxt(wkFill(k))}</div>${meter(R.sat)}</div></button>`; }).join("")}</div>`;
     } else {
@@ -1718,6 +1741,7 @@ $("panel").addEventListener("click", (e) => {
   if (b.dataset.part) { startPlace(b.dataset.part); return; }
   if ("reset" in b.dataset) { S.fl = undefined; S.stars = {}; setBuilt([]); S.floor = TOP; S.pan = { x: 0, z: 0 }; hidePop(); render(); return; }
   if (LIVE && b.dataset.note) { startLiveDef(+b.dataset.note); return; }
+  if (LIVE && b.dataset.collect !== undefined) { startLiveDef(-1, true); return; }   // 取り立ての 部隊を 迎え撃つ
   if (b.dataset.note) { startDef(NOTES[+b.dataset.note].foes ? NOTES[+b.dataset.note] : NOTES[0]); return; }
 });
 

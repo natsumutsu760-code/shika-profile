@@ -21,6 +21,11 @@
 //   T.prop { lv（下がらない）, wins（守りきった 強さの 合計）, rent（集めた 家賃の 合計）}・T.fl（1 つ目の 建物の 階）・T.bp（持って いる 設計図の ★）・T.bpAt（建てた 区画の 箱 → ★）・T.inv（ドロップした 家具）
 //   td.build {slot:"A+"} で 1 つ目の 建物に 階・箱の 候補は 設計図 {bp:持ち物の 番号} が いる（区画の 数は Lv で）・td.bp.scrap {i} で 設計図を スクラップに・td.furn {key, id, inv:true} で ドロップの 家具を 置く
 //   住人の sickTo（治る 日・日本時間）。病気の くじは 家賃を 受けとる ときに 1 日ずつ ひく
+// 〔決〕取り立ての 部隊（2026-12-03 鹿さんの 頼みと カード 4 回。決まりは docs/mono-link-leverage.md・数は td-numbers.js の COLLECT）：セレナ信託の 借金が 滞って いる あいだ
+//   電波塔の 通知（襲撃の 欄）に 出る。迎え撃てる（td.def.start {collect:true}）・勝つと その 日は 満足度が 下がらない・報酬は ふつうの 強さ 5 の 勝ちと 同じ（2026-12-03 鹿さん「敵を倒したら普通追剝ぐでしょ。」）。出て いる あいだ 住人は おびえて 満足度が 1 日 5 ずつ 下がる
+// 〔決〕払えなかった 利子を ぜんぶ 返すと 滞りが 消え、部隊も おびえも 消える（元金は 残って よい。2026-12-03 カード 4・lounge-loan.js）
+// 〔C〕見せる 形の collect は ふつうの 通知の 4 枚とは 別枠・消える 期限なし。おびえは 家賃の 不満と 同じ「たまる」形で 満足度から 引き、滞りが 消えると 下がった 分は もどる
+//   住人の おびえ T.fear = { v, t, from（滞った 時刻）, won（勝った 日） }
 import { rentOf, rewardOf, battleExp, workExp, foeCount, foeLv, foeTopLv, REVIVE, BOARD_REFRESH, FIGHT, TD_FURN, GEAR, FURN_MAX, SAT, satOf, SCOUT_SIG, RENT_STEP, GRUDGE, gradeOf, marketOf, stepOf, grudgeRate, autoFurn, BUY_MAX,
   MODULES, MOD_OFFER, MOD_CRAFT, modCraftMats, SP_BLOCKS, SP_COST, spMats, spBack, PROP, propNeed, propLvOf, FIRST_FLOORS, firstFloorsOf, BLOCK_LV, blockSlotsOf, FURN_LV, BLUEPRINT, BP_DROP, BP_SCRAP, bpStar, FURN_DROP, furnDropPool, SICK, sickOdds, partPrice, WORK, WORK_OF, SKILL, skillOf, SKILL_IN, PAY, payOf , LIFE } from "./td-numbers.js";
 import { FULL_BLOCKS, availOf, slotCost, shapeOf, roomsOf, roomsPer, hallOk } from "./td-core.js";   // 置き場所は 動く 候補（2026-11-16 案 1。2 代目）
@@ -34,6 +39,8 @@ import { sexOf } from "./monster.js";
 import { jstDay } from "./lounge-rules.js";
 import { planOf, stateAt, slotTimes, pairsOf, bondKeyOf, kidOf, jstMin, kidInherit, kinOf, parentOf, treeOfRes } from "./td-life.js";
 import { roomDoors, resSnap, defReplay } from "./td-def.js";   // 防衛の 準備と 門番で もう 一度 回す（2026-11-21 鹿さんの カード「門番でもう一度回す」・M-054）
+import { debtOf, lateOf } from "./lounge-loan.js";   // セレナ信託の 借金（滞って いる あいだ 取り立ての 部隊。2026-12-03）
+import { COLLECT, collectLv } from "./td-numbers.js";
 import { fighterOf } from "./lounge-pet.js";   // 最後に 戦う MONO ペットの 強さ（me の pets[0].build と 同じ）   // 住人の 暮らし（2026-11-18 2 代目。画面と 同じ 式）
 
 export const TD_C = { rentKeep: 3, board: 3, ownP: 0.3, satIn: 60, noteRooms: 16, notesMax: 4, noteEvery: 3 * 3600000, defMin: 0, killsMax: 16, logMax: 20 };   // defMin：防衛を 始めてから 結果を 受けとるまでの 最短（前は 3 分。2026-11-23 鹿さんの カード「待ちを なくす」：門番が 戦いを 回し直して 決める〈11-21〉ので 待ちは いらない）
@@ -83,7 +90,18 @@ const marketAt = (R) => marketOf(gradeOf(R || {}));
 export const grudgeNow = (T, key, now) => { const r = T.res[key]; if (!r) return 0; const R = T.rooms[key], t0 = r.ut ?? r.at ?? now;
   return Math.max(0, Math.min(GRUDGE.max, (r.ug || 0) + (grudgeRate(stepOf(R), marketAt(R)) * Math.max(0, now - t0)) / DAY)); };
 const settle = (T, key, now) => { const r = T.res[key]; if (r) { r.ug = grudgeNow(T, key, now); r.ut = now; } };   // 段か 格を かえる 前に 数えて しまう
-export const satNow = (T, key, now) => { const r = T.res[key], R = T.rooms[key] || {}; if (!r) return 0; return satOf({ furn: R.furn || [], gear: R.gear || [], size: R.size || null, dirtDays: Math.floor((now - (r.at || now)) / DAY), fam: famOf(r.id) || null, over: stepOf(R) > marketAt(R), grudge: grudgeNow(T, key, now) }); };
+// 〔決〕住人の おびえ（取り立ての 部隊が 電波塔に 出て いる あいだ 1 日 5 ずつ たまる・勝った 日は たまらない）。〔決〕滞りが 消えると 消える（払えなかった 利子を 返す。カード 4）
+function fearSync(rec, T) {
+  const late = lateOf(rec);
+  if (!late) { if (T.fear) delete T.fear; return; }
+  if (!T.fear || T.fear.from !== late) T.fear = { v: 0, t: late, from: late, won: null };   // 新しい 滞りは 0 から
+}
+export const fearNow = (T, now) => { const F = T && T.fear; if (!F) return 0; let ms = Math.max(0, now - F.t);
+  if (Number.isFinite(F.won)) { const ws = F.won * DAY - 9 * HOUR; ms -= Math.max(0, Math.min(now, ws + DAY) - Math.max(F.t, ws)); }   // 勝った 日（日本時間）の 分は たまらない
+  return Math.min(COLLECT.fearMax, F.v + (COLLECT.fear * Math.max(0, ms)) / DAY); };
+// 勝った：その 日（日本時間）まるごと たまらない（勝つ 前に その 日 たまった 分も 消す）
+const fearWin = (T, now) => { const F = T.fear; if (!F) return; F.v = fearNow(T, Math.max(F.t, jstDay(now) * DAY - 9 * HOUR)); F.t = now; F.won = jstDay(now); };
+export const satNow = (T, key, now) => { const r = T.res[key], R = T.rooms[key] || {}; if (!r) return 0; return satOf({ furn: R.furn || [], gear: R.gear || [], size: R.size || null, dirtDays: Math.floor((now - (r.at || now)) / DAY), fam: famOf(r.id) || null, over: stepOf(R) > marketAt(R), grudge: grudgeNow(T, key, now) + fearNow(T, now) }); };
 // 不動産価値の 点（〔決〕部屋 × 10 ＋ 家具 × 5 ＋ 設備 × 8 ＋ 満足度の 合計 ÷ 10 ＋ 家賃の 合計 ÷ 10,000 ＋ 勝ち × 強さ × 20）と Lv（上限なし・下がらない）
 export function propPts(T, now) {
   const keys = roomKeys(T); let furn = 0, gear = 0;
@@ -133,6 +151,14 @@ function notesOf(rec, T, now) {
   if (list.length >= max) at = now;
   return { at, list, k };
 }
+// 取り立ての 部隊（見せる 形・迎え撃つ ときの 写し）：借金の 額で Lv・敵の 数は 強さ 5 と 同じ・かしらは 隊商の 用心棒〔C〕
+const C_UNITS = COLLECT.units.filter((id) => ENEMY_TREES[id]);
+export function collectNote(rec, T, now) {
+  const late = lateOf(rec); if (!late) return null;
+  const debt = debtOf(rec), lv = collectLv(debt), n = foeCount(COLLECT.strength, roomKeys(T).length), R = rngOf(hash(`tdc:${rec.id ?? ""}:${late}`));
+  const foes = Array.from({ length: n }, (_, j) => ({ id: j === 0 && ENEMY_TREES[COLLECT.leader] ? COLLECT.leader : pick(R, C_UNITS), lv }));
+  return { k: "collect", collect: true, strength: COLLECT.strength, lv, foes, from: COLLECT.from, debt, acc: (rec.loan && rec.loan.acc) || 0, since: late, won: !!(T.fear && T.fear.won === jstDay(now)) };   // acc：払えなかった 利子（ぜんぶ 返すと 消える。カード 4）
+}
 function noteMake(rec, T, k, rooms) {
   const R = rngOf(hash(`tdn:${rec.id ?? ""}:${k}`)), top = Math.min(5, 2 + Math.floor(rooms / 20));
   const strength = 1 + Math.floor(R() * top), lv = foeLv(strength, (T.prop && T.prop.lv) || 1, R()), n = foeCount(strength, rooms);   // 〔決〕襲撃の Lv は 電波塔の Lv（＝ 不動産価値の Lv）で 上が 決まり、★で 幅（住人の Lv には あわせない。2026-11-16）
@@ -144,6 +170,7 @@ function noteMake(rec, T, k, rooms) {
 export function tdView(rec, now = Date.now()) {
   if (!tdOpen(rec)) return { open: false };
   const T = ensureTd(rec), keys = roomKeys(T), day = jstDay(now);
+  fearSync(rec, T);   // 借金の 滞り → おびえ（見る だけ では しまわれない）
   const days = T.day == null ? 0 : Math.min(TD_C.rentKeep, Math.max(0, day - T.day));
   const res = Object.fromEntries(Object.entries(T.res).map(([k, r]) => [k, { ...r, sat: satNow(T, k, now), fam: famOf(r.id) || null, step: stepOf(T.rooms[k]), market: marketAt(T.rooms[k]), grudge: Math.round(grudgeNow(T, k, now)), sick: sickNow(r, day), scout: r.uid ? null : (SCOUT_SIG[rankLetter(r.id)] ?? SCOUT_SIG.F), wdays: workDays(r, now), skill: skillOf(workDays(r, now)), cap: capAt(r, day) }]));   // scout：スカウトの シグナル（NPC だけ）
   const L = plvOf(T, now), pts = propPts(T, now), used = Object.keys(T.bpAt).length, flMax = firstFloorsOf(L);
@@ -152,7 +179,7 @@ export function tdView(rec, now = Date.now()) {
     prop: { lv: L, pts, cur: propNeed(L), next: propNeed(L + 1), rent: T.prop.rent || 0, wins: T.prop.wins || 0 },   // rent・wins：画面の 点の 内わけ（2 代目）
     first: { fl: T.fl, max: flMax, cost: partPrice("addFloor", roomsPer(FULL_BLOCKS[0]), T.fl + 1), nextLv: FIRST_FLOORS.at.find((x) => x > L) ?? null },
     blocks: { used, max: blockSlotsOf(L), nextLv: BLOCK_LV.from + BLOCK_LV.every * (blockSlotsOf(L) + 1) }, bp: T.bp, bpAt: T.bpAt, inv: T.inv, ginv: T.ginv,
-    rent: { days, cr: Object.entries(res).reduce((a, [k, r]) => a + (r.sick || !days ? 0 : dueOf(rec, T, k, T.res[k], r.sat, day, days)), 0) }, board: boardOf(rec, T, now), notes: notesOf(rec, T, now).list, help: T.help || null, lent: T.lent || {}, def: T.def ? { id: T.def.id, strength: T.def.strength, foes: T.def.foes, at: T.def.at, mods: T.def.mods || {} } : null, log: T.log };
+    rent: { days, cr: Object.entries(res).reduce((a, [k, r]) => a + (r.sick || !days ? 0 : dueOf(rec, T, k, T.res[k], r.sat, day, days)), 0) }, board: boardOf(rec, T, now), notes: notesOf(rec, T, now).list, collect: collectNote(rec, T, now), fear: Math.round(fearNow(T, now)), help: T.help || null, lent: T.lent || {}, def: T.def ? { id: T.def.id, strength: T.def.strength, foes: T.def.foes, at: T.def.at, mods: T.def.mods || {}, ...(T.def.collect ? { collect: true } : {}) } : null, log: T.log };
 }
 
 // ---- 受付 ----
@@ -162,6 +189,7 @@ export function tdAct(rec, b, now = Date.now()) {
   if (T.day == null) T.day = jstDay(now);   // 家賃は はじめて 開いた 日から
   T.prop.lv = plvOf(T, now);   // 〔決〕上がった Lv は 下がらない（しまう）
   T.notes = notesOf(rec, T, now);   // 通知の 時計を しまう（見るだけ では しまわれない）
+  fearSync(rec, T);   // 借金の 滞り（取り立ての 部隊）→ 住人の おびえ
   const life = lifeRun(rec, T, now);   // 住人の 暮らし（前の 受付から いままで の 話す 時刻を まとめて 進める。見るだけ では しまわれない ので 受付で）
   if (a === "td.life") return { ok: true, ...life };   // 画面を 開いた ときに 呼ぶ
   if (a === "td.build") return build(rec, T, b, now);
@@ -441,7 +469,7 @@ function autoFurnish(T, now) {
   const total = Object.values(pool).reduce((a, n) => a + n, 0);
   if (!total) return { ok: false, why: "家具を 持って いない（お店で 買う）" };
   const rooms = keys.map((key) => { const R = T.rooms[key] || {}, r = T.res[key];
-    return { key, gear: R.gear || [], size: R.size || null, step: R.step, res: r ? { fam: famOf(r.id) || null, dirtDays: Math.floor((now - (r.at || now)) / DAY), grudge: grudgeNow(T, key, now) } : null }; });
+    return { key, gear: R.gear || [], size: R.size || null, step: R.step, res: r ? { fam: famOf(r.id) || null, dirtDays: Math.floor((now - (r.at || now)) / DAY), grudge: grudgeNow(T, key, now) + fearNow(T, now) } : null }; });
   const A = autoFurn(rooms, pool), same = (x, y) => [...x].sort().join() === [...y].sort().join();
   let changed = 0, placed = 0;
   for (const key of keys) {
@@ -525,14 +553,22 @@ function moveOut(T, b, now) {
 }
 function defStart(rec, T, b, now) {
   if (T.def) return { ok: false, why: "防衛中" };
-  const N = T.notes, i = b && b.i | 0, note = N.list[i];
-  if (!note) return { ok: false, why: "その 通知は もう ない" };
-  N.list.splice(i, 1); T.notes = N;
+  const C = !!(b && b.collect);
+  let note;
+  if (C) {   // 〔決〕取り立ての 部隊を 迎え撃つ（勝っても 消えない。払えなかった 利子を ぜんぶ 返すと 消える：カード 4）
+    note = collectNote(rec, T, now);
+    if (!note) return { ok: false, why: "取り立ての 部隊は 来て いない" };
+    if (note.won) return { ok: false, why: "きょうは もう 追いかえした（あした また 来る）" };
+  } else {
+    const N = T.notes, i = b && b.i | 0; note = N.list[i];
+    if (!note) return { ok: false, why: "その 通知は もう ない" };
+    N.list.splice(i, 1); T.notes = N;
+  }
   // 〔決〕戦いの 写し（2026-11-21 カード「門番でもう一度回す」）：建物の 形・戦う 住人（仕事に 出て いる 子は 守れない。病気の 子は 戦う）・MONO ペットの 強さ。画面も 門番も この 写しから 同じ 戦いを 作る（td-def.js の defSetup）
   const shape = { order: [...T.order], fl: T.fl, stars: { ...T.bpAt } }, m = jstMin(now);
   const res = roomDoors(shapeOf(shape.order, shape.fl, shape.stars)).filter((r) => !r.lounge && T.res[r.key]).filter((r) => { const v = T.res[r.key]; return v.sick || stateAt(planOf("r:" + r.key, v.wk), m) !== "仕事中"; }).map((r) => resSnap(r.key, T.res[r.key]));
   const P = (rec.pets || [])[0], pet = P && P.type ? JSON.parse(JSON.stringify(fighterOf(P, rec))) : null;   // JSON に して おく（画面に わたる 形と そろえる）
-  T.def = { id: `d${now.toString(36)}${note.k}`, strength: note.strength, foes: note.foes, at: now, mods: { ...T.modAt }, sp: { ...T.spAt }, shape, res: JSON.parse(JSON.stringify(res)), pet };   // 画面は この 写しで td-battle を 回す
+  T.def = { id: `d${now.toString(36)}${C ? "c" : note.k}`, strength: note.strength, foes: note.foes, at: now, mods: { ...T.modAt }, sp: { ...T.spAt }, shape, res: JSON.parse(JSON.stringify(res)), pet, ...(C ? { collect: 1 } : {}) };   // 画面は この 写しで td-battle を 回す
   return { ok: true, def: T.def };
 }
 function defEnd(rec, T, b, now) {
@@ -543,8 +579,9 @@ function defEnd(rec, T, b, now) {
   //   最後まで 行かない 記録（途中で ぬけた・おかしな 記録）は 負け あつかいで、それまでに 殺された 住人だけ。写しの ない 前の 防衛も 負け あつかい
   let rp = { over: null, kills: 0, dead: [], fought: [] };
   if (D.shape) { try { rp = defReplay(D, b.turns); } catch (x) { console.log("td.def.end 回し直し", String(x && x.message || x).slice(0, 200)); } }
-  const won = rp.over === "win", keys = Object.keys(T.res);
+  const won = rp.over === "win", keys = Object.keys(T.res), C = !!D.collect;
   const kills = won ? D.foes.length : Math.max(0, Math.min(D.foes.length, TD_C.killsMax, rp.kills | 0));
+  // 取り立ての 部隊〔決〕：勝つと その 日は おびえが たまらない・報酬は ふつうの 強さ 5 の 勝ちと 同じ（2026-12-03 鹿さん「敵を倒したら普通追剝ぐでしょ。」）・負けると ふつうの 防衛の 負けと 同じ
   const R = rewardOf(D.strength, { won }), rnd = rngOf(hash(`tdr:${D.id}`));
   rec.credits = Math.max(0, (rec.credits || 0) + R.cr - R.take);
   T.sig += R.sig;
@@ -561,6 +598,7 @@ function defEnd(rec, T, b, now) {
     T.modOffer = { id: D.id, list }; }
   // 〔決〕守りきると：不動産価値の 勝ち（強さ）・家具（強さ × 4%。強いほど 高い）・設計図（強さ × 1.5%。★は 強さで）
   let furn = null, bp = null;
+  if (won && C) fearWin(T, now);
   if (won) {
     T.prop.wins = (T.prop.wins || 0) + D.strength;
     if (rnd() < D.strength * FURN_DROP) { furn = pick(rnd, furnDropPool(D.strength)); T.inv[furn] = (T.inv[furn] || 0) + 1; }
@@ -574,8 +612,9 @@ function defEnd(rec, T, b, now) {
   const dead = [];
   for (const k of rp.dead.filter((k) => keys.includes(k))) { const r = T.res[k]; if (r.uid && !T.dead.includes(r.uid)) T.dead.push(r.uid); dead.push(r.name); delete T.res[k]; }
   T.def = null;
-  log(T, `${won ? "守りきった" : "守れなかった"}（強さ ${D.strength}・${R.cr.toLocaleString("ja-JP")} cr${R.take ? `・取られた ${R.take.toLocaleString("ja-JP")}` : ""}）`, now);
-  return { ok: true, won, kills, fought, cr: R.cr, take: R.take, sig: R.sig, mats: mats.length, mod, offer: mod ? T.modOffer.list : null, furn, bp, exp, up, dead };
+  log(T, C ? (won ? `取り立ての 部隊を 追いかえした（${R.cr.toLocaleString("ja-JP")} cr・きょうは 住人が おびえない）` : `取り立ての 部隊に 守れなかった（${R.cr.toLocaleString("ja-JP")} cr・取られた ${R.take.toLocaleString("ja-JP")}）`)
+    : `${won ? "守りきった" : "守れなかった"}（強さ ${D.strength}・${R.cr.toLocaleString("ja-JP")} cr${R.take ? `・取られた ${R.take.toLocaleString("ja-JP")}` : ""}）`, now);
+  return { ok: true, won, kills, fought, cr: R.cr, take: R.take, sig: R.sig, mats: mats.length, mod, offer: mod ? T.modOffer.list : null, furn, bp, exp, up, dead, ...(C ? { collect: true } : {}) };
 }
 
 // ---- アメジスト（門番の 計画。viewer.js の PLANS）----

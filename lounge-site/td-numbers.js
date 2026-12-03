@@ -170,6 +170,18 @@ export const foeTopLv = (plv) => FOE.top.base + FOE.top.perLv * Math.max(1, plv 
 export const foeCount = (strength, rooms) => Math.min(FOE.max, FOE.base + strength + Math.floor(rooms / FOE.perRooms));
 export const foeLv = (strength, plv, r = 0.5) => { const b = FOE.band[Math.max(1, Math.min(FOE.band.length - 1, strength | 0))]; return Math.max(1, Math.round(foeTopLv(plv) * (b[0] + (b[1] - b[0]) * Math.max(0, Math.min(1, r))))); };
 
+// ---- 7b. 取り立ての 部隊（2026-12-03 鹿さんの 頼みと カード 3 回。決まりは docs/mono-link-leverage.md）----
+// 〔決〕セレナ信託の 借金が 滞って いる あいだ、電波塔の 通知（襲撃の 欄）に セレナ信託と アンバー相互保証からの 取り立ての 部隊が 出る。返済すると 消える
+// 〔決〕強さは 借金の 額で Lv100（5 万）〜 Lv300（50 万）。〔C〕5 万 未満は Lv100
+// 〔決〕50 万を こえても Lv300 で 止める（2026-12-03 鹿さんの カード 4「Lv300 で止める」。Lv などに 上限を 作らない 決まりの 例外で、鹿さんの 言葉「100～300lv相当」から）
+// 〔決〕迎え撃てる：勝つと その 日は 満足度が 下がらない（次の 日 また 出る）・負けると ふつうの 防衛の 負けと 同じ。勝っても 消えない
+// 〔決〕出て いる あいだ 住人は おびえて 満足度が 1 日 5 ずつ 下がる（家賃の 不満と 同じ「たまる」形・勝った 日は たまらない）。〔C〕返済すると 下がった 分は もどる
+// 〔C〕敵の 数と 負けの 表は 強さ 5（いちばん 強い 通知）と 同じ・顔ぶれは 会社の 兵らしい 敵（かしらは 隊商の 用心棒）
+// 〔決〕勝ったら ふつうの 強さ 5 の 勝ちと 同じ 報酬（クレジット・シグナル・素材・モジュールの 抽選・家具と 設計図・不動産価値の 勝ち・経験値。2026-12-03 鹿さん「敵を倒したら普通追剝ぐでしょ。」）。勝てるのは 1 日 1 回
+export const COLLECT = { lo: 100, hi: 300, at: 50000, top: 500000, strength: 5, fear: 5, fearMax: 100, from: "セレナ信託・アンバー相互保証",
+  leader: "e3_boss_bodyguard", units: ["e3_royalguard", "e3_sapper", "e3_torchknight", "e_guard", "e3_sandguard", "e3_kingshadow", "e3_sandmage", "e3_bugler", "e3_scribe"] };
+export const collectLv = (debt) => Math.min(COLLECT.hi, Math.max(1, Math.round(COLLECT.lo + ((COLLECT.hi - COLLECT.lo) * Math.max(0, (Number(debt) || 0) - COLLECT.at)) / (COLLECT.top - COLLECT.at))));   // Lv300 で 止める（上の〔決〕）
+
 // ---- 8. 戦いの 数（M-028 の 決めの 中の 数）----
 export const FIGHT = {
   side: 4,            // 〔決〕1 つの 戦いは 片方 4 体まで（上下左右）

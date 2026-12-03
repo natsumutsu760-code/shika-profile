@@ -13,8 +13,16 @@ export const WORDS = {
   "1 つが 上がると、ほかの 2 つは 半分 下がる。トークンを 持つと 上がりやすい（上乗せの 分は ほかを 下げない）": "When one rises, the other two drop by half. Holding tokens makes it rise faster (the bonus part does not lower the others)",
   "上がる：その グループの 商人の 物語 ＋#・タスク ＋#・サービスに # クレジット 払うごとに ＋#（# 日 ＋# まで）": "Raise it: that group's trader story +3 · tasks +1 · +1 per 500 credits spent on services (up to +5 a day)",
   "注文": "Orders", "クロロシス・バイオテック（ハルモニア）：畑の 作物を 買いとる。毎日 # 件・# 件 # 回": "Chlorosis Biotech (Harmonia): buys farm crops. #1 orders a day, once each", "足りない：あと #（畑で 育てる）": "Short #1 (grow it on the farm)", "あした また 出る": "New ones tomorrow", "届けた": "Delivered", "届けた：# クレジット": "Delivered: #1 credits", "みんなの 依頼で 作物を たのむと、手数料は クロロシスに 入る": "Crop requests on the board pay their fee to Chlorosis",
-  "会社の 窓口": "Company desks", "預金・鉱石": "Savings · Ores", "好感度・預金": "Standing · Savings", "顔の ない 会社の カウンター": "Counters of faceless companies", "預金": "Savings", "鉱石": "Ores", "利子": "Interest",
-  "セレナ信託（ハルモニア）：預金だけ。毎晩 #:# に 利子が たまる": "Serena Trust (Harmonia): savings only. Interest builds every night at 22:00",
+  "会社の 窓口": "Company desks", "預金・鉱石": "Savings · Ores", "好感度・預金": "Standing · Savings", "好感度・預金・借り入れ": "Standing · Savings · Loans", "顔の ない 会社の カウンター": "Counters of faceless companies", "預金": "Savings", "鉱石": "Ores", "利子": "Interest",
+  // セレナ信託の 預金と 借り入れ（2026-12-03。前の「預金だけ」の 文は 消した）
+  "信託": "Trust", "借り入れ": "Loans", "返済": "Repay", "借金": "Debt", "返す": "Repay", "次の 利子": "Next interest", "あと 借りられる": "Can still borrow", "返せる だけ #": "Repay max #",
+  "セレナ信託（ハルモニア）：毎晩 #:# に 預金の 利子が たまる": "Serena Trust (Harmonia): savings interest builds every night at 22:00",
+  "セレナ信託（ハルモニア）：借りた 次の 日から 毎晩 #:# に 利子を 持ち クレジットで 払う": "Serena Trust (Harmonia): from the day after you borrow, interest is paid from your credits every night at 22:00",
+  "返済が 滞って いる：取り立ての 部隊が 電波塔に 来て いる": "Repayment overdue: a collection squad is at your radio tower", "集合住宅へ": "To Apartments",
+  "元金 #・払えなかった 利子 #": "Principal # · unpaid interest #", "# 日 #%": "#2% a day", "# から 利子が つく（# 日 #%）": "Interest starts at #1 (#3% a day)", "ハルモニアの 好感度で #〜#%": "#–#% by Harmonia standing",
+  "払えなかった 利子 # を 返すと 滞りと 取り立ての 部隊が 消える（元金は 残って よい）": "Repay the # in unpaid interest to clear the overdue status and the collection squad (principal can stay)",   // カード 4（2026-12-03）
+  "毎晩の 利子が 払えないと 滞り、取り立ての 部隊が 来る": "Miss a nightly interest payment and you go overdue: a collection squad comes", "払えなかった 利子 #": "Unpaid interest #",
+  "借りた：#（借金 #）": "Borrowed # (debt #)", "返した：#（借金 #）": "Repaid # (debt #)", "返した：#（借金は なくなった）": "Repaid # (debt cleared)", "返した：#（滞りが 消えた・借金 #）": "Repaid # (no longer overdue · debt #)",
   "預けて いる": "Deposited", "たまった 利子": "Interest", "額": "Amount", "預ける": "Deposit", "引き出す": "Withdraw", "# から 利子が つく（# 日 #.#%）": "Interest starts at 100 (0.2% a day)",
   "毎晩 ＋#（# 日 #.#%）": "+#1 every night (#3.#4% a day)", "ドルン鉱業（SVA）：ダンジョンで 出ない 鉱石と 燃料を 売る。# 日 各 # こまで": "Dorn Mining (SVA): sells ores and fuel you cannot find in dungeons. Up to #2 each a day",
   "派遣の 準備で 買う": "Buy when preparing a trip", "情報屋の 割引": "Info broker discount", "情報屋の 品 −#%": "Info broker items −#%", "ボーダーゾーンの 遭遇率 下げ": "Fewer Border Zone encounters", "遭遇戦 −#%": "Encounters −#%",

@@ -9,6 +9,7 @@ import { PETS, QUIZ, insPrice, INS_PLAN, INTEL, intelPrice, shipPrice, fastPrice
   FACILITIES, STORAGE_CAP, EQUIP_CAP, SNACK_RECIPES, snackMats, snackOpen, SNACK_CRAFT_MAX, furnExtra, facCap, facLv, upkeep, storageCap, equipCapOf, labOff, labMs, snackMore, snackSave, gymMul, SYNTH_LV, toStash, stashHave, BOX_DAYS, MAT_NAME, MAT_FROM, CRAFT, SYNTH, craftOpen, synthOpen, synthCredits, rollCraft, rollSynth, sexOf, sexByUid, OPS, BOSS_CORE, SPHERE_MAX, baseOf, comboOf, opCount, recycleOf, AUTO_SELL_STARS, AUTO_SELL_HOW, autoSellOf, GATHER, mapExtra, invaderFighter } from "./game.js";
 import { jstDay } from "./lounge-rules.js";
 import { sale, upkeepSale, gearCo } from "./lounge-stock.js";   // 株：払った クレジットを 子会社の 売り上げに
+import { loanTake } from "./lounge-loan.js";   // トークンの レバレッジの 夜の 引き：持ち クレジット → セレナ信託の 借金（2026-12-03）
 import { VALUE } from "./materials.js";
 import { ensureTrade, giveTrade, bump, tripEvents, hasKey, slotKind, itemOpen } from "./lounge-trade.js";
 import { coMult, priced } from "./lounge-faction.js";
@@ -127,6 +128,10 @@ export function give(rec, g, now) {
   if (g.credits) rec.credits += g.credits;
   if (g.stockDiv) { const S = (rec.stock ||= {}), cr = Number.isInteger(g.stockDiv.cr) && g.stockDiv.cr > 0 ? g.stockDiv.cr : 0; S.divN = (S.divN || 0) + 1; S.divCr = (S.divCr || 0) + cr;
     bump(rec, { type: "stockDiv", n: 1 }, jstDay(now || Date.now())); if (cr) bump(rec, { type: "stockDivCr", n: cr }, jstDay(now || Date.now())); }   // 主タスク「配当を N 回」「配当を 合わせて N クレジット」   // 株の 配当を うけとった 回数と 合計（Market の 送る 箱から）
+  // トークンの レバレッジ（Market の 毎晩 22:00）：証拠金で 足りなかった 分を 持ち クレジット → 借金の 順で 引く〔決〕・持ち分の 写し（証拠金と 基準）を なおす
+  if (g.stockPull) { const cr = Number.isInteger(g.stockPull.cr) && g.stockPull.cr > 0 ? g.stockPull.cr : 0, S = (rec.stock ||= {});
+    if (cr) { const t = loanTake(rec, cr, now || Date.now()); S.pull = { day: String(g.stockPull.day || "").slice(0, 10), cr, debt: t.debt }; S.pullN = (S.pullN || 0) + 1; S.pullCr = (S.pullCr || 0) + cr; } }
+  if (Array.isArray(g.stockLv)) (rec.stock ||= {}).lv = g.stockLv.slice(0, 80);
   if (g.snacks) rec.snacks += g.snacks;
   if (g.labQ) { (rec.labQ ||= []).push({ tree: g.labQ.tree, at: (now || Date.now()) + g.labQ.ms }); }   // 研究に かかる 時間（研究所。施設の 作り直し）   // 上限は その 施設の Lv の 数（前は 3 で 止まり、Lv4 は 払うだけで 上がらなかった。2026-10-26）
   if (g.tame) { const c = rec.tamed.find((x) => x.uid === g.tame[0]); if (c) { const need = SNACK_NEED[rankOf(c)], was = c.gauge; c.gauge = Math.min(need, c.gauge + g.tame[1]);

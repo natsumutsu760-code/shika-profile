@@ -1,6 +1,10 @@
 // 英語の 辞書：タワーディフェンス（集合住宅）の 画面の 見本（td.html。2026-11-12・M-026）
 // 住人の 名前の うち、TD の まざった 子（246 体）の 英語は まだ ない。見本に 出る 2 体だけ ここに 置く
 export const WORDS = {
+  "取り立ての 部隊は 来て いない": "No collection squad is here", "きょうは もう 追いかえした（あした また 来る）": "Already driven off today (they come back tomorrow)",   // 取り立ての 部隊（2026-12-03）
+  "取り立ての 部隊を 追いかえした": "Drove off the collection squad", "きょうは 住人が おびえない": "Residents won't be scared today", "セレナ信託・アンバー相互保証": "Serena Trust · Amber Mutual",
+  "取り立ての 部隊": "Collection squad", "敵 # 体": "# foes", "・借金 #": " · Debt #", "勝つと きょうは 住人が おびえない": "Win and residents won't be scared today", "きょうは 退いた（あした また 来る）": "They pulled back today (back tomorrow)",
+  "払えなかった 利子 # を 返すと 消える": "Gone once the # in unpaid interest is repaid", "払えなかった 利子を 返すと 消える": "Gone once the unpaid interest is repaid", "会社の 窓口へ": "To company desks", "取り立ての 部隊に おびえて 満足度 −#（返済で もどる）": "Scared of the collection squad: satisfaction −# (restored on repayment)",
   "防衛に 効く 区画": "Defense annexes", "有刺鉄線の 塀": "Barbed-wire fence", "監視塔": "Watchtower", "弾薬庫": "Ammo depot",   // 2026-11-27
   "その 階を 通る 敵の すばやさ −20%": "Enemies on that floor: AGI −20%", "その 階の 住人が 戦いの はじめに 先手": "Residents of that floor strike first in each fight", "その 階の 住人の こうげき ＋15%": "Residents of that floor: ATK +15%",
   "その 階は まだ ない": "That floor doesn't exist yet", "素材が 足りない": "Not enough materials", "防衛中は 建てられない": "Can't build during a defense", "防衛中は こわせない": "Can't demolish during a defense", "その 階には 区画が ない": "No annex on that floor", "こわす": "Demolish", "もう 1 回で こわす": "Tap again to demolish", "建てる 区画を えらんで": "Choose an annex to build",
@@ -165,6 +169,8 @@ export const RULES = [
   [/^(.+) と (.+) の 戦い$/, (m, p) => `${p(m[1]) ?? m[1]} vs ${p(m[2]) ?? m[2]}`], [/^(.+) が (.+) を 起こした$/, (m, p) => `${p(m[1]) ?? m[1]} revived ${p(m[2]) ?? m[2]}`],
   [/^(.+) が 殺された$/, (m, p) => `${p(m[1]) ?? m[1]} was killed`], [/^(.+) を たおした$/, (m, p) => `Defeated ${p(m[1]) ?? m[1]}`],
   [/^(.+) が 部屋へ 退避した$/, (m, p) => `${p(m[1]) ?? m[1]} retreated to the room`], [/^(.+) は 逃げられなかった$/, (m, p) => `${p(m[1]) ?? m[1]} couldn't escape`],
+  [/^取り立ての 部隊を 追いかえした（([\d,]+) cr・きょうは 住人が おびえない）$/, (m) => `Drove off the collection squad (${m[1]} cr · residents won't be scared today)`],
+  [/^取り立ての 部隊に 守れなかった（([\d,]+) cr(?:・取られた ([\d,]+))?）$/, (m) => `Couldn't hold off the collection squad (${m[1]} cr${m[2] ? ` · lost ${m[2]}` : ""})`],
   [/^([南西東北])(\d+)号室$/, (m) => `Room ${WG[m[1]]}${m[2]}`],
   [/^([南西東北])(\d+)号室に 入れる$/, (m) => `Move into Room ${WG[m[1]]}${m[2]}`],
   [/^(.+)・([南西東北])(\d+)号室$/, (m, p) => { const a = p(m[1]); return a != null ? `${a} · Room ${WG[m[2]]}${m[3]}` : null; }],

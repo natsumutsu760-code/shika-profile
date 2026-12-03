@@ -26,6 +26,7 @@ import { tameFuse, tameSp } from "./lounge-fuse.js";   // モンスターの 配
 import { wsMake, wsAtt, wsProc, attSet, attOff, attDrop, smeltPut, smeltTake, smeltStop, smeltCoal } from "./lounge-workshop.js";
 import { sawPut, sawTake, sawStop } from "./lounge-sawmill.js";   // 製材所（2026-11-11）   // 工房（道具・アタッチメント・精錬）
 import { bankPut, bankTake, bankInt, drnBuy, ldnBuy, clrGive, deskView } from "./lounge-company.js";   // 会社の 窓口（預金・鉱石の 店。2026-11-11）
+import { loanTick, loanBorrow, loanRepay, loanView } from "./lounge-loan.js";   // セレナ信託の 借り入れ（2026-12-03。利子は 開いた ときに 追いつく）
 import { linkSign, linkWin, fightBonus, linkView } from "./lounge-link.js";   // LINKERS の 格付けと 契約（2026-11-11）
 import { fxOf } from "./lounge-furn.js";   // 家具：格付けの 点（壁の大型モニター など）
 import { mineSet, mineCollect, mineUse, mineLeave, mineView } from "./lounge-mine.js";   // 坑道（前の 隠れ家の 畑は 2026-11-03 に 消して 新しい 農園に まとめた）
@@ -114,6 +115,7 @@ export class Viewer {
     if (who.name) { if (who.name !== rec.name && rec.name && !rec.names.includes(rec.name)) rec.names = [...rec.names, rec.name].slice(-10); rec.name = who.name; rec.nameAt = now; changed = true; }
     if (who.wallet) { const n = rec.ledger.sent.length; trimSent(rec.ledger, who.wallet); if (n !== rec.ledger.sent.length) changed = true; }
     ensure(rec);
+    if (loanTick(rec, now)) changed = true;   // 借金の 利子（毎晩 22:00 の 分を 開いた ときに 払う。払えないと 滞る）
     if (changed) await this.save(rec);
     if (rec.ledger.pending.length + rec.ledger.unknown.length) await this.mark(rec);   // 知らせそこねて いても ここで もう 1 回
     if (rec.req.out.length && this.env.MARKET) { await this.flushReq(rec); await this.save(rec); }   // 依頼の 板に 送りそこねた 分
@@ -467,6 +469,7 @@ export class Viewer {
     if (wallet) trimSent(rec.ledger, wallet);
     const done = rec.ops.find((x) => x.op === op); if (done) return out(done.r);   // 2 回目は 1 回目の 答え
     insDue(rec, now);   // 時間が 来た 保険の 支払い（ミネルバ）を 倉庫へ
+    loanTick(rec, now);   // 借金の 利子（毎晩 22:00 の 分。払えないと 滞る → 集合住宅に 取り立ての 部隊）
     facMigrate(rec); facDue(rec, now);   // 前の 施設の Lv を うつす（1 回だけ）・時間が 来た 建設と 研究を 終える
     let r;
     if (body.a === "room.save") {
@@ -579,6 +582,8 @@ export class Viewer {
     else if (body.a === "bank.put") r = bankPut(rec, body, now);       // 会社の 窓口（2026-11-11）：預金（セレナ信託）・鉱石（ドルン鉱業）
     else if (body.a === "bank.take") r = bankTake(rec, body, now);
     else if (body.a === "bank.int") r = bankInt(rec, body, now);
+    else if (body.a === "bank.borrow") r = loanBorrow(rec, body, now);   // セレナ信託の 借り入れ（2026-12-03）：借りる・返す
+    else if (body.a === "bank.repay") r = loanRepay(rec, body, now);
     else if (body.a === "drn.buy") r = drnBuy(rec, body, now);
     else if (body.a === "clr.give") r = clrGive(rec, body, now);
     else if (body.a === "link.sign") r = linkSign(rec, body, now);
@@ -648,8 +653,8 @@ export class Viewer {
     return { id: rec.id, lock: locked(rec, this.env), lockKind: lockKind(), login: rec.login, name: rec.name, nameAt: rec.nameAt, names: rec.names, room: rec.room, own: ownView(rec.own), wallet: this.purse(rec, w), waiting: rec.ledger.unknown.length,
       pets: rec.pets.map((p, i) => { if (!p.type) return { ...p }; const build = fighterOf(p, rec);   // band：クローラーの 帯の 形（先頭の ペットだけ。M-031 ①）
         return { ...p, sp: { all: spTotal(p.lv), left: spTotal(p.lv) - spUsed(p) }, freeLeft: freeIsAuto(p) ? 0 : freeTotal(p.lv) - Object.values(p.free || {}).reduce((a, v) => a + v, 0), build, band: i ? null : bandOf(build), resetPrice: RESET_PRICE(p.lv) }; }),
-      tamed: rec.tamed, party: rec.party, mine: mineView(rec, now), farmv: farmvView(rec, now), crawl: crawlView(rec), td: tdView(rec, now), eliteSubs: eliteSubs(rec), order: orderView(rec), ess: essView(rec), bz: { ...bzMe(rec, now), open: !bzLocked(rec, this.env), req: bzReqView(rec, now, bzReqOpen(rec, bzLocked(rec, this.env))), eco: ecoView(rec, bzReqOpen(rec, bzLocked(rec, this.env))) }, stock: { open: !stockLocked(rec, this.env), h: (rec.stock && rec.stock.h) || {} }, smelt: rec.smelt || [], saw: rec.saw || [], loop: rec.loop || null, lab: rec.lab, labQ: rec.labQ || [], hideout: rec.hideout, knob: rec.knob || {}, fac: facView(rec, now), credits: rec.credits, snacks: rec.snacks, tools: rec.tools, explore: rec.explore, seen: rec.seen, met: rec.met,
-      stash: { cap: stashCap(rec) }, equipCap: equipCap(rec), autoSell: rec.autoSell || null, trips: rec.trips.map((t) => tripView(t, now)), lk: lkView(rec, now), deeplink: deeplinkView(rec, jstDay(now)), desk: deskView(rec, now), req: { mine: rec.req.mine, sending: rec.req.out.length } };
+      tamed: rec.tamed, party: rec.party, mine: mineView(rec, now), farmv: farmvView(rec, now), crawl: crawlView(rec), td: tdView(rec, now), eliteSubs: eliteSubs(rec), order: orderView(rec), ess: essView(rec), bz: { ...bzMe(rec, now), open: !bzLocked(rec, this.env), req: bzReqView(rec, now, bzReqOpen(rec, bzLocked(rec, this.env))), eco: ecoView(rec, bzReqOpen(rec, bzLocked(rec, this.env))) }, stock: { open: !stockLocked(rec, this.env), h: (rec.stock && rec.stock.h) || {}, lv: (rec.stock && rec.stock.lv) || [], pull: (rec.stock && rec.stock.pull) || null }, smelt: rec.smelt || [], saw: rec.saw || [], loop: rec.loop || null, lab: rec.lab, labQ: rec.labQ || [], hideout: rec.hideout, knob: rec.knob || {}, fac: facView(rec, now), credits: rec.credits, snacks: rec.snacks, tools: rec.tools, explore: rec.explore, seen: rec.seen, met: rec.met,
+      stash: { cap: stashCap(rec) }, equipCap: equipCap(rec), autoSell: rec.autoSell || null, trips: rec.trips.map((t) => tripView(t, now)), lk: lkView(rec, now), deeplink: deeplinkView(rec, jstDay(now)), desk: deskView(rec, now), loan: loanView(rec, now), req: { mine: rec.req.mine, sending: rec.req.out.length } };
   }
 
   async fetch(req) {

@@ -2,7 +2,7 @@
 // 鹿さんの 決め（docs/mono-link-deeplink-story.md）：トークン＝株。クレジットで 買う・売る。サービスに 払った クレジットが その 子会社の 売り上げ →
 //   株の 値と 配当（クレジット）に なる。子会社 12 ＋ 中立 2 ＝ 14 銘柄。値は 売り上げ ＋ プレイヤーの 売り買い ＋ NPC の 動きで、基準の 0.5〜2 倍
 //   「景品交換の 会社（ヨル）は 換金も 景品も 受けもつ：玉 → クレジットの 換金（鹿物語の !換金）の 量で 株が 動く」
-// 数は ぜんぶ 仮（Claude の 案。docs/mono-link-numbers.md の 3 章）
+// 数は ぜんぶ 仮（Claude の 案。docs/mono-link-numbers.md の 3 章）。レバレッジと 借り入れの 数（LEV・LOAN）は 下の 方（docs/mono-link-leverage.md）
 
 // g：グループ（sva・harmonia・tcu・neutral）。src：売り上げの 入口が まだ ない 銘柄は false（値は 売り上げで 動かない。預金・家具の 効果が できたら 入口を 足す）
 export const STOCKS = [
@@ -45,6 +45,22 @@ export const ST = {
   hist: 168,          // 値の 記録（1 時間ごと・7 日）
   news: 30,           // ニュースを おぼえて おく 数
 };
+
+// レバレッジと 借り入れ（2026-12-03 鹿さんの 頼みと カード 3 回。決まりは docs/mono-link-leverage.md。〔決〕は 鹿さんの 決め・〔C〕は Claude の 案）
+// 〔決〕倍率は 10 倍まで（1・2・3・5・10）。証拠金 ＝ 買う 額 ÷ 倍率。持てる 数は ふつうの 分と 合わせて 1 人 1 社 1,000 の まま
+// 〔C〕倍率 1 は ふつうの 買い（いまと 同じ。夜に 引かれない）。手数料 2% は 買う 額・売る 額の 全額に かける。同じ 会社・同じ 倍率の 持ち分は 1 つに まとめる（基準は 数で ならす）
+export const LEV = { x: [1, 2, 3, 5, 10] };
+// 〔決〕借り入れ（セレナ信託）：借金は 合わせて 50 万まで（レバレッジで 足りない 分と 合わせて 数える。足りない 分は 50 万を こえても 借金に なる）
+// 〔決〕利子は 1 日 3% を 基準に ハルモニアの 好感度で ふつう 3%・いちばん 高いと 1%・いちばん 低いと 10%。毎晩 22:00 に 持ち クレジットから 払う
+// 〔C〕好感度の 段（lounge-faction.js の TIERS と 同じ 線）ごとの 利子：盟友 1%・信頼 1.5%・なじみ 2%・ふつう 3%・冷たい 6%・敵対 10%
+export const LOAN = { cap: 500000, hour: 22, rate: [[75, 0.01], [50, 0.015], [25, 0.02], [0, 0.03], [-49, 0.06], [-100, 0.1]] };
+export const loanRate = (v) => { const x = Math.round(Number.isFinite(v) ? v : 0); return (LOAN.rate.find(([at]) => x >= at) || LOAN.rate[LOAN.rate.length - 1])[1]; };
+// 1 日の 利子（元金に だけ かける。1 に 足りなくても 1）
+export const loanDue = (pr, rate) => (pr > 0 ? Math.ceil(pr * rate - 1e-9) : 0);
+// レバレッジで 買う ときに 払う 額：証拠金（買う 額 ÷ 倍率。切り上げ）＋ 手数料（買う 額の 2%。切り上げ）
+export const levBuy = (avg, n, x) => { const v = avg * n, m = Math.ceil(v / x - 1e-9), fee = Math.ceil(v * ST.fee - 1e-9); return { m, fee, cost: m + fee }; };
+// レバレッジの 持ち分を 売る ときに 返る 額：証拠金の 残り（売る 数の 分）＋ 数 ×（売値 − 基準）− 手数料（売る 額の 2%）。切り捨て（マイナスも 小さい 方へ）
+export const levSell = (p, k, avg) => { const m = k >= p.n ? p.m : Math.round((p.m * k) / p.n); return { m, back: Math.floor(m + k * (avg - p.b) - k * avg * ST.fee + 1e-9) }; };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 売り上げの 効き：√((直近 7 日の 1 時間あたり ＋ smooth) ÷ (ふだんの 1 時間あたり ＋ smooth))。直近が ふだんの 4 倍で 2 倍（200）

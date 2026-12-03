@@ -8,7 +8,7 @@
 <style>
   /* DEEP LINK/:（ラウンジの PC から入る、MONO LINK:// の「裏側」のサイト）の見本。鹿さんの決め、2026-10-22：あやしい端末（黒い画面に光る文字）
      商人 5 人 ＋ アメジストの特別ショップ ＋ みんなの依頼（ユーザーどうし）。友好度はタスクで大きく、売り買いで少しずつ上がる
-     データは deeplink.js。?go=商人の id・special・board で開く（&tab=shop で ショップから）。&boot=0 で起動の文字を飛ばす。押すと見本の中だけで動く（保存しない） */
+     データは deeplink.js。?go=商人の id・special・board で開く（&tab=shop で ショップから）。?go=desk&tab=loan で 会社の 窓口の 信託の 借り入れ（&tab=bank など 窓口の タブも。2026-12-03）。&boot=0 で起動の文字を飛ばす。押すと見本の中だけで動く（保存しない） */
   :root {
     --pd-bg:#120D22; --pd-fg:#FFE4B8; --pd-line:rgba(255,181,71,.5);   /* スマホの 下の 引き出しの 色 */
     --bg:#0B0816; --bg2:#120D22; --line:rgba(255,181,71,.26); --line2:rgba(255,181,71,.5);
@@ -48,7 +48,7 @@
   .dir .pr { padding:4px 14px; color:var(--dim); font-size:13px; }
   .dir button, .dir a.go { width:100%; display:grid; grid-template-columns:28px minmax(0, 1fr) auto; gap:8px; align-items:center; padding:6px 14px; text-align:left; }
   .dir a.go { color:inherit; text-decoration:none; box-sizing:border-box; } .dir a.go .mk { color:var(--cyan); } .dir a.go small { font-size:12px; color:var(--dim); } .dir a.go:hover { background:rgba(255,181,71,.1); }   /* クローラーの 入口（ほかの 画面へ とぶ） */
-  .dir button .mk { color:var(--amber); } .dir button .mk img { display:block; width:28px; height:28px; object-fit:cover; object-position:50% 18%; border-radius:6px; background:rgba(255,181,71,.12); } .dir button small { font-size:12px; color:var(--dim); }
+  .dir button .mk { color:var(--amber); } .dir button .mk img { display:block; width:28px; height:28px; object-fit:cover; object-position:50% 18%; border-radius:6px; background:rgba(255,181,71,.12); } .dir button small { font-size:12px; color:var(--dim); } .dir button small.w2 { max-width:7em; text-align:right; line-height:1.35; }   /* 会社の 窓口の「好感度・預金・借り入れ」は 名前より 先に 折り返す（2026-12-03） */
   .dir button .new, .dir a.go .new { color:var(--ok); font-size:12px; }
   .pd-bar .mk img { display:block; width:28px; height:28px; object-fit:cover; object-position:50% 18%; border-radius:6px; } .pd-bar .new { color:var(--ok); } .pd-bar .mk { color:var(--amber); }
   .dir button[aria-current="true"] { background:var(--amber); color:var(--bg); text-shadow:none; }
@@ -193,6 +193,15 @@
   .sreq { display:grid; gap:4px; padding:8px 10px; border:1px dashed var(--line2); font-size:13px; } .sreq .lb { font-size:12px; color:var(--dim); } .sreq b { font-weight:400; color:var(--text); } .sreq small { font-size:12px; color:var(--dim); line-height:1.5; }
   .sreq .btn { padding:6px 0; text-align:center; font-size:14px; } .sreq .ok { color:var(--ok); } .sreq .no { font-size:12px; color:var(--dim); }
   .rqn { margin-top:6px; font-size:12px; color:var(--cyan); }   /* サンプルの 依頼（2026-11-27） */
+  /* レバレッジ（2026-12-03）：倍率の チップ・持ち分の 行・夜に 引かれる 1 行・さいごの 夜の 引き */
+  .xsel { display:flex; flex-wrap:wrap; align-items:center; gap:3px; font-size:13px; } .xsel .lb { color:var(--dim); margin-right:2px; } .xsel .chip, .trade .chip { min-height:32px; } .xsel .chip { padding:1px 6px; }
+  .xsel .chip[aria-pressed="true"]:not([data-sx="1"]) { border-color:var(--violet); color:var(--violet); text-shadow:0 0 6px rgba(183,155,255,.6); }
+  .lvp { display:grid; gap:4px; } .lvr { width:100%; display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:2px 10px; align-items:baseline; padding:6px 8px; border:1px solid var(--line); text-align:left; font-size:13px; color:var(--text); }
+  .lvr[aria-pressed="true"] { border-color:var(--violet); background:rgba(183,155,255,.08); } .lvr .xb { color:var(--violet); } .lvr .lm { grid-column:1 / -1; color:var(--dim); } .lvr .lm b { font-weight:400; color:var(--text); }
+  .lvr .lb2 { color:var(--dim); text-align:right; white-space:nowrap; } .lvr .lb2 em { margin-left:6px; font-style:normal; font-size:12px; } .lvr em.up { color:var(--ok); } .lvr em.dn { color:var(--ng); }
+  .lvn { font-size:12px; color:var(--dim); line-height:1.5; }
+  .ng { color:var(--ng); } .est .ng { color:var(--ng); } .srow .nm small.xs { color:var(--violet); }
+  .pullw { margin:10px 0 0; padding:6px 10px; border:1px solid var(--ng); background:rgba(255,107,120,.08); color:var(--ng); font-size:13px; } .pullw b { font-weight:400; color:var(--text); }
   .sum { margin-top:12px; display:flex; align-items:baseline; gap:10px; color:var(--dim); font-size:13px; } .sum b { font-weight:400; font-size:22px; color:var(--text); }
   .news { margin-top:10px; } .news li { display:grid; grid-template-columns:86px 44px minmax(0, 1fr); gap:8px; align-items:baseline; padding:8px 2px; border-bottom:1px dashed var(--line); font-size:14px; } .news time { font-size:12px; color:var(--dim); } .news li:not(.fresh) { opacity:.65; }
   .note .c { color:var(--cyan); }
@@ -211,6 +220,7 @@
     .who { grid-template-columns:auto minmax(0, 1fr); } .rep { grid-column:1 / -1; text-align:left; } .meter { margin-left:0; }
     .rows > li { grid-template-columns:minmax(0, 1fr); } .act { justify-self:start; }
     .pane { padding:14px; }
+    .tabs { flex-wrap:wrap; } .tabs button { padding:6px 10px; }   /* 英語の 会社の 窓口（5 つ）で 横に はみ出した（2026-12-03） */
     .sgrid { grid-template-columns:minmax(0, 1fr); } .sdet { order:-1; position:static; }   /* スマホは 決める 所が 上（一覧の 下に うもれさせない） */
     .srow { grid-template-columns:40px minmax(0, 1fr) 50px 58px; } .srow .spk { display:none; } .srow.own { grid-template-columns:40px minmax(0, 1fr) 58px 84px; } .srow.own .px { display:none; }
     .news li { grid-template-columns:44px minmax(0, 1fr); } .news time { grid-column:1 / -1; }
@@ -231,6 +241,14 @@
   .desk-bank .bal b, .desk-bank .int b { font-size:1.6em; font-variant-numeric:tabular-nums; }
   .desk-bank .int .btn { margin-left:auto; }
   .desk-bank .mv { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  /* 借り入れ（2026-12-03）：預金／借り入れ の 切りかえ・滞りの 1 行・借金の 数 */
+  .seg.bseg { margin:10px 0 0; } .bseg button[aria-pressed="true"] { background:rgba(183,155,255,.16); color:var(--violet); text-shadow:0 0 6px rgba(183,155,255,.5); } .bseg .c { color:var(--cyan); font-size:13px; }
+  .late { color:var(--ng); font-weight:700; text-shadow:0 0 6px rgba(255,107,120,.6); } .dir button[aria-current="true"] .late { color:var(--bg); text-shadow:none; }
+  .lnlate { margin:10px 0 0; padding:8px 12px; border:1px solid var(--ng); background:rgba(255,107,120,.1); color:var(--ng); text-shadow:0 0 6px rgba(255,107,120,.4); }
+  .lnlate a { margin-left:8px; color:var(--amber); white-space:nowrap; }
+  .desk-bank b.ng { color:var(--ng); text-shadow:0 0 8px rgba(255,107,120,.5); }
+  .desk-bank .lkv { max-width:440px; } .desk-bank .lkv em { display:inline; margin-left:8px; font-style:normal; font-size:12px; color:var(--dim); }
+  .desk-bank .chip { min-height:32px; } .desk-bank.loan .sub { font-size:13px; color:var(--dim); }
   .desk-bank .mv input { width:9em; max-width:100%; font:inherit; padding:6px 8px; border-radius:8px; border:1px solid currentColor; background:transparent; color:inherit; }
 </style>
 </head>
@@ -265,7 +283,7 @@ import { SPHERE_LOOK } from "./sphere.js";   // スフィアの 鑑定（ガラ�
 import { phoneDrawer } from "./phone-drawer.js";
 import { me, act, busy, waitText, board, report, notedel } from "./lounge-client.js";   // 商人・タスク・お店・依頼の 板は 門番（見本では ブラウザの 中の ためしの 門番）
 import { stockPane, stockInput, newsNew, heldN } from "./deeplink-stock.js";   // 株（トークン。2026-11-05）
-import { CO as STOCK_CO } from "./stocks.js";
+import { CO as STOCK_CO, LOAN } from "./stocks.js";   // LOAN：借り入れの 数（2026-12-03）
 import { mountWallet } from "./wallet-bar.js"; mountWallet({ host: document.getElementById("wallet"), theme: "dark" });   // 通貨の 札（玉・アメジスト・クレジット）と 両替
 
 const q = new URLSearchParams(location.search);
@@ -275,7 +293,7 @@ const META = Object.fromEntries([...TRADERS, SPECIAL].map((t) => [t.id, t]));
 const S = { go: q.get("go") || "junk", tab: ["shop", "tasks"].includes(q.get("tab")) ? q.get("tab") : "story", open: null, pick: {}, pickOp: {}, sell: {}, sk: null, want: null };
 let ME = null, D = null, B = { list: [], staff: false }, K = null;   // K：株の 取引所（stock.view の 答え）
 try { S.lookAll = localStorage.getItem("ml-look-all") === "1"; } catch (e) {}   // スフィアの 鑑定：ぜんぶ を えらんで いたか
-Object.assign(S, { stab: "list", sg: "all", ssort: "group", sco: STOCK_CO[q.get("co")] ? q.get("co") : "VLC", sn: 0 });   // sn 0：その 銘柄の 最小（5,000 クレジット分）   // 株の 画面の 状態（タブ・グループ・ならべる・えらんだ 銘柄・数）
+Object.assign(S, { stab: "list", sg: "all", ssort: "group", sco: STOCK_CO[q.get("co")] ? q.get("co") : "VLC", sn: 0, sx: 1 });   // sx：倍率（1 は ふつう。2〜10 は レバレッジ。2026-12-03）   // sn 0：その 銘柄の 最小（5,000 クレジット分）   // 株の 画面の 状態（タブ・グループ・ならべる・えらんだ 銘柄・数）
 const stockOpen = () => !!(ME && ME.stock && ME.stock.open);
 const cleanK = (k) => (k && Array.isArray(k.list) ? { ...k, list: k.list.filter((x) => STOCK_CO[x.co]), news: (k.news || []).filter((n) => STOCK_CO[n.co]) } : k);
 async function loadStock() { if (!stockOpen()) return; const r = await act("stock.view", {}).catch(() => ({ ok: false })); K = r.ok ? cleanK(r.stock) : { err: true, lock: r.lock, why: r.why }; }
@@ -313,7 +331,7 @@ const invTag = (dflt) => { const o = ME && ME.order; if (!o || o.signed) return 
 function dirHtml() {
   const row = (t, sp) => { const v = view(t.id); return `<button data-go="${t.id}" class="${sp ? "sp" : ""}" aria-current="${S.go === t.id}"><span class="mk">${face(t.id)}</span><span class="nm">${t.dir || t.name}</span><small>Lv${v.lv || 1}${ready(v) ? ` <span class="new">●${ready(v)}</span>` : ""}</small></button>`; };
   return `<p class="pr">&gt; 商人</p><ul>${TRADERS.map((t) => `<li>${row(t)}</li>`).join("")}</ul>
-    <p class="pr">&gt; ほか</p><ul><li>${row(SPECIAL, true)}</li><li><button data-go="desk" aria-current="${S.go === "desk"}"><span class="mk">▣</span><span class="nm">会社の 窓口</span><small>${ME.desk && ME.desk.bank.acc ? `<span class="new">●</span> 利子` : "好感度・預金"}</small></button></li><li><button data-go="board" aria-current="${S.go === "board"}"><span class="mk">✉</span><span class="nm">みんなの依頼</span><small>${B.list.length}</small></button></li>${stockOpen() ? `<li><button data-go="stock" aria-current="${S.go === "stock"}"><span class="mk">▲</span><span class="nm">トークン</span><small>${heldN(K) ? `保有 ${heldN(K)}` : ""}${newsNew(K) ? ` <span class="new">●${newsNew(K)}</span>` : ""}</small></button></li>` : ""}<li><a class="go" href="crawler.html"><span class="mk" aria-hidden="true">▣</span><span class="nm">クローラー</span><small>${invTag("先行体験版")}</small></a></li><li><a class="go" href="border.html"><span class="mk" aria-hidden="true">◇</span><span class="nm">ボーダーゾーン</span><small>${invTag("集めて 脱出")}</small></a></li></ul>`;   // クローラー（企業の ミッション）：2026-11-05 鹿さん「クローラーとボーダーゾーンも」で みんなに 入口
+    <p class="pr">&gt; ほか</p><ul><li>${row(SPECIAL, true)}</li><li><button data-go="desk" aria-current="${S.go === "desk"}"><span class="mk">▣</span><span class="nm">会社の 窓口</span><small class="w2">${loanLate() ? `<span class="late">!</span> 返済` : ME.desk && ME.desk.bank.acc ? `<span class="new">●</span> 利子` : "好感度・預金・借り入れ"}</small></button></li><li><button data-go="board" aria-current="${S.go === "board"}"><span class="mk">✉</span><span class="nm">みんなの依頼</span><small>${B.list.length}</small></button></li>${stockOpen() ? `<li><button data-go="stock" aria-current="${S.go === "stock"}"><span class="mk">▲</span><span class="nm">トークン</span><small>${heldN(K) ? `保有 ${heldN(K)}` : ""}${newsNew(K) ? ` <span class="new">●${newsNew(K)}</span>` : ""}</small></button></li>` : ""}<li><a class="go" href="crawler.html"><span class="mk" aria-hidden="true">▣</span><span class="nm">クローラー</span><small>${invTag("先行体験版")}</small></a></li><li><a class="go" href="border.html"><span class="mk" aria-hidden="true">◇</span><span class="nm">ボーダーゾーン</span><small>${invTag("集めて 脱出")}</small></a></li></ul>`;   // クローラー（企業の ミッション）：2026-11-05 鹿さん「クローラーとボーダーゾーンも」で みんなに 入口
 }
 function traderHtml(t) {
   const v = view(t.id), lv = v.lv || 1, rep = v.rep || 0, list = tasksOf(v), sp = t === SPECIAL;
@@ -351,7 +369,9 @@ function storyHtml(t, v) {
 }
 // ---------- 会社の 窓口（顔の ない 子会社。2026-11-11 鹿さん「8つの仕組み…作り実装してください」。docs/mono-link-services-plan.md）----------
 // 預金：セレナ信託（SRN・ハルモニア）／鉱石：ドルン鉱業（DRN・SVA）。情報屋（NOX）と 運び屋（CRV）は 派遣の 準備で 買う
-const DESK_TABS = [["gaff", "グループ"], ["clr", "注文"], ["bank", "預金"], ["drn", "鉱石"], ["ldn", "家具"]];
+// → 2026-12-03 鹿さんの 頼みで セレナ信託に 借り入れを 足した（docs/mono-link-leverage.md）。信託の タブの 中を 預金／借り入れ で 切りかえる
+const DESK_TABS = [["gaff", "グループ"], ["clr", "注文"], ["bank", "信託"], ["drn", "鉱石"], ["ldn", "家具"]];   // 信託：セレナ信託の 預金と 借り入れ（2026-12-03。前は「預金」）
+if (S.go === "desk") { const t = q.get("tab"); if (t === "loan") Object.assign(S, { dtab: "bank", bsub: "loan" }); else if (DESK_TABS.some(([k]) => k === t)) S.dtab = t; }   // ?go=desk&tab=loan（電波塔の 取り立ての 札から）・&tab=bank など
 // グループの 好感度（2026-11-11。lounge-faction.js）：−100〜100・段・値段の 割引／割増・フリマの 枠・ファイトマネー
 const pct = (x) => (x > 0 ? `＋${Math.round(x * 100)}%` : `−${Math.round(-x * 100)}%`);
 const gaffOf = (name) => (D.gaff || []).find((x) => x.name === name || x.g === name) || null;
@@ -390,21 +410,44 @@ function clrHtml(K) {
 function deskHtml() {
   const K = ME.desk || { bank: { bal: 0, acc: 0, cap: 100000, rate: 0.002, next: 0 }, drn: [] }, tab = DESK_TABS.some(([k]) => k === S.dtab) ? S.dtab : "gaff";
   const head = `<header class="who sp"><span class="cam desk-cam" aria-hidden="true">▣</span><div><h2>会社の 窓口</h2><p>顔の ない 会社の カウンター</p></div></header>
-    <div class="tabs" role="tablist">${DESK_TABS.map(([k, t]) => `<button role="tab" data-dtab="${k}" aria-selected="${tab === k}">${t}${k === "bank" && K.bank.acc ? ` <span class="new">●</span>` : ""}${k === "clr" && clrReady(K) ? ` <span class="new">${clrReady(K)}</span>` : ""}</button>`).join("")}</div>`;
+    <div class="tabs" role="tablist">${DESK_TABS.map(([k, t]) => `<button role="tab" data-dtab="${k}" aria-selected="${tab === k}">${t}${k === "bank" && loanLate() ? ` <span class="late">!</span>` : k === "bank" && K.bank.acc ? ` <span class="new">●</span>` : ""}${k === "clr" && clrReady(K) ? ` <span class="new">${clrReady(K)}</span>` : ""}</button>`).join("")}</div>`;
   if (tab === "gaff") return head + gaffHtml();
   if (tab === "clr") return head + clrHtml(K);
   if (tab === "ldn") return head + ldnHtml(K);
   if (tab === "drn") return head + `<p class="say">ドルン鉱業（SVA）：ダンジョンで 出ない 鉱石と 燃料を 売る。1 日 各 ${50} こまで</p>
     <ul class="rows">${K.drn.map((x) => `<li><div class="t">${esc(x.name)}<span class="sub">${x.left ? `きょう のこり ${x.left}` : "あした もどる"}</span></div>
       <div class="act"><span class="price">${cur("credits", x.price)}</span><button class="btn" data-drn="${x.id}" data-n="1" ${x.left && credits() >= x.price ? "" : "disabled"}>1 こ</button><button class="btn" data-drn="${x.id}" data-n="10" ${x.left >= 10 && credits() >= x.price * 10 ? "" : "disabled"}>10 こ</button></div></li>`).join("")}</ul>`;
-  const B = K.bank;
-  return head + `<p class="say">セレナ信託（ハルモニア）：預金だけ。毎晩 22:00 に 利子が たまる</p>
+  const B = K.bank, L = loanOf(), sub = S.bsub || (L.debt ? "loan" : "save");
+  const seg = `<div class="seg bseg"><button data-bsub="save" aria-pressed="${sub === "save"}">預金</button><button data-bsub="loan" aria-pressed="${sub === "loan"}">借り入れ${L.late ? ` <span class="late">!</span>` : L.debt ? ` <span class="c">${fmt(L.debt)}</span>` : ""}</button></div>`;
+  if (sub === "loan") return head + `<p class="say">セレナ信託（ハルモニア）：借りた 次の 日から 毎晩 ${LOAN.hour}:00 に 利子を 持ち クレジットで 払う</p>${seg}${loanHtml(L)}`;
+  return head + `<p class="say">セレナ信託（ハルモニア）：毎晩 22:00 に 預金の 利子が たまる</p>${seg}
     <div class="desk-bank">
       <div class="bal"><span>預けて いる</span><b>${fmt(B.bal)}</b><small>/ ${fmt(B.cap)}</small></div>
       <div class="int"><span>たまった 利子</span><b>${fmt(B.acc)}</b><button class="btn" data-bint ${B.acc ? "" : "disabled"}>うけとる</button></div>
       <p class="sub">${B.next ? `毎晩 ＋${fmt(B.next)}（1 日 ${(B.rate * 100).toFixed(1)}%）` : "100 から 利子が つく（1 日 0.2%）"}</p>
       <div class="mv"><label for="bk-n">額</label><input id="bk-n" type="number" min="1" step="100" inputmode="numeric" value="${S.bn || 1000}">
         <button class="btn" data-bput>預ける</button><button class="btn" data-btake ${B.bal ? "" : "disabled"}>引き出す</button></div>
+    </div>`;
+}
+// 借り入れ（セレナ信託。2026-12-03 鹿さんの 頼みと カード 3 回。門番は lounge-server/lounge-loan.js・/api/me の loan）
+// 〔決〕合わせて 50 万まで・利子は ハルモニアの 好感度で 1〜10%（ふつう 3%）・翌日からの 利子が 払えないと（1 晩で すぐ）滞る → 集合住宅の 電波塔に 取り立ての 部隊
+// 〔決〕払えなかった 利子を ぜんぶ 返すと 滞りが 消える（元金は 残って よい。カード 4）
+const loanOf = () => (ME && ME.loan) || { debt: 0, pr: 0, acc: 0, cap: LOAN.cap, room: LOAN.cap, rate: 0.03, next: 0, nextAt: null, late: null };
+const loanLate = () => !!(ME && ME.loan && ME.loan.late && ME.loan.debt > 0);
+const pctTxt = (r) => `${+(r * 100).toFixed(1)}%`;
+const atTxt = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:00`; };
+function loanHtml(L) {
+  const pay = Math.min(L.debt, credits()), v = S.ln || (L.debt ? pay || 1000 : 10000);
+  return `${L.late ? `<p class="lnlate">返済が 滞って いる：取り立ての 部隊が 電波塔に 来て いる <a href="td.html">集合住宅へ</a></p>` : ""}
+    <div class="desk-bank loan">
+      <div class="bal"><span>借金</span><b class="${L.late ? "ng" : ""}">${fmt(L.debt)}</b><small>/ ${fmt(L.cap)}</small></div>
+      ${L.acc ? `<p class="sub">元金 ${fmt(L.pr)}・払えなかった 利子 ${fmt(L.acc)}</p>` : ""}
+      <ul class="kv lkv"><li><span>利子</span><b>1 日 ${pctTxt(L.rate)}<em>ハルモニアの 好感度で 1〜10%</em></b></li>
+        ${L.debt ? `<li><span>次の 利子</span><b>${fmt(L.next)}<em>${L.nextAt ? atTxt(L.nextAt) : ""}</em></b></li>` : ""}
+        <li><span>あと 借りられる</span><b>${fmt(L.room)}</b></li></ul>
+      <div class="mv"><label for="ln-n">額</label><input id="ln-n" type="number" min="1" step="1000" inputmode="numeric" value="${v}">
+        <button class="btn" data-lborrow ${L.room ? "" : "disabled"}>借りる</button>${L.debt ? `<button class="btn" data-lrepay ${credits() ? "" : "disabled"}>返す</button><button class="chip" data-lall="${pay}" ${pay ? "" : "disabled"}>返せる だけ ${fmt(pay)}</button>${L.late && L.acc ? `<button class="chip" data-lall="${L.acc}">払えなかった 利子 ${fmt(L.acc)}</button>` : ""}` : ""}</div>
+      ${L.late && L.acc ? `<p class="sub">払えなかった 利子 ${fmt(L.acc)} を 返すと 滞りと 取り立ての 部隊が 消える（元金は 残って よい）</p>` : L.debt ? `<p class="sub">毎晩の 利子が 払えないと 滞り、取り立ての 部隊が 来る</p>` : ""}
     </div>`;
 }
 // 保険の 支払い待ち（ミネルバの 画面と 支払いの タスク。2026-11-07 鹿さんの カード「ぜんぶ 直す」：2 時間 待つ ことが 見えず「報告できない」と 思われた）
@@ -561,7 +604,7 @@ function render() {
   document.getElementById("dir").innerHTML = dirHtml();
   { const cur = document.querySelector('#dir [aria-current="true"]'), n = [...document.querySelectorAll("#dir .new")].reduce((a, e) => a + (parseInt(e.textContent.replace(/\D/g, ""), 10) || 0), 0);   // 引き出しの 帯：いまの 商人と 丸の 合計
     DRAW.label(`${cur ? (cur.querySelector(".mk") || {}).outerHTML || "" : ""}<span>${esc(cur ? cur.querySelector(".nm").textContent : "")}</span>${n ? `<span class="new">●${n}</span>` : ""}`); }
-  document.getElementById("pane").innerHTML = S.go === "desk" ? deskHtml() : S.go === "board" ? boardHtml() : S.go === "stock" ? stockPane(K, { ...S, credits: credits(), bzq: ME && ME.bz && ME.bz.req }) : traderHtml(META[S.go] || META.junk);
+  document.getElementById("pane").innerHTML = S.go === "desk" ? deskHtml() : S.go === "board" ? boardHtml() : S.go === "stock" ? stockPane(K, { ...S, credits: credits(), bzq: ME && ME.bz && ME.bz.req, pull: ME && ME.stock && ME.stock.pull }) : traderHtml(META[S.go] || META.junk);
 }
 let tid;
 const toast = (s) => { const el = document.getElementById("toast"); el.textContent = s; el.classList.add("on"); clearTimeout(tid); tid = setTimeout(() => el.classList.remove("on"), 3200); };
@@ -610,13 +653,16 @@ document.getElementById("term").addEventListener("click", async (e) => {
   const d = b.dataset, t = META[S.go];
   if (d.go) { S.go = d.go; S.tab = "story"; S.open = null; render(); if (d.go === "stock" && (!K || K.err)) loadStock().then(render); return document.querySelector(`[data-go="${d.go}"]`)?.focus(); }
   // 株：タブ・グループ・ならべる・銘柄を えらぶ（スマホは 決める 所へ 動かす）・数・買う・売る
-  if (d.stab) { S.stab = d.stab; if (d.sco) S.sco = d.sco; render(); return document.querySelector(`[data-stab="${d.stab}"][role="tab"]`)?.focus(); }
+  if (d.stab) { S.stab = d.stab; if (d.sco) { if (S.sco !== d.sco) S.sn = 0; S.sco = d.sco; } if (d.sx) S.sx = +d.sx; render(); return document.querySelector(`[data-stab="${d.stab}"][role="tab"]`)?.focus(); }
   if (d.sg) { S.sg = d.sg; return keepPlace(`[data-sg="${d.sg}"]`); }
   if (d.ssort) { S.ssort = d.ssort; return keepPlace(`[data-ssort="${d.ssort}"]`); }
-  if (d.sco) { if (S.sco !== d.sco) S.sn = 0; S.sco = d.sco; keepPlace(`[data-sco="${d.sco}"]`); if (matchMedia("(max-width:760px)").matches) document.getElementById("sdet")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (d.sx) { S.sx = +d.sx; return keepPlace(`[data-sx="${d.sx}"]`); }   // 倍率（レバレッジ）を えらぶ・持ち分の 行を 押す
+  if (d.sco) { if (S.sco !== d.sco) { S.sn = 0; S.sx = 1; } S.sco = d.sco; keepPlace(`[data-sco="${d.sco}"]`); if (matchMedia("(max-width:760px)").matches) document.getElementById("sdet")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   if (d.sset) { S.sn = +d.sset; const i = document.getElementById("sk-n"); if (i) i.value = S.sn; return stockInput(K, S, credits()); }
-  if (d.sbuy || d.ssell) { const co = d.sbuy || d.ssell, n = Math.max(1, Math.floor(+(document.getElementById("sk-n") || {}).value || S.sn) || 1), buy = !!d.sbuy;   // 数の 欄の 数（はじめは その 銘柄の 最小）
-    const r = await ask(b, buy ? "stock.buy" : "stock.sell", { co, n }, (r) => `${buy ? "買った" : "売った"}：${co} ${fmt(r.n)} トークン（1 トークン ${r.price}・${buy ? "払った" : "もらった"} ${fmt(Math.abs(r.paid))}）${!buy && r.gain != null ? `　損益 ${r.gain >= 0 ? "＋" : "−"}${fmt(Math.abs(r.gain))}` : ""}`);
+  if (d.sbuy || d.ssell) { const co = d.sbuy || d.ssell, n = Math.max(1, Math.floor(+(document.getElementById("sk-n") || {}).value || S.sn) || 1), buy = !!d.sbuy, x = S.sx > 1 ? S.sx : 1;   // 数の 欄の 数（はじめは その 会社の 最小）・倍率
+    const r = await ask(b, buy ? "stock.buy" : "stock.sell", { co, n, ...(x > 1 ? { x } : {}) }, (r) => x > 1   // レバレッジ：買うと 証拠金 ＋ 手数料・売ると 返る 額（マイナスは 引かれた。足りない 分は 借金）
+      ? `${buy ? "買った" : "売った"}：${co} ${fmt(Math.abs(r.n))} トークン（${x} 倍・1 トークン ${r.price}・${buy ? "払った" : r.paid > 0 ? "引かれた" : "もらった"} ${fmt(Math.abs(r.paid))}）${r.debt ? `　借金 ＋${fmt(r.debt)}` : ""}`
+      : `${buy ? "買った" : "売った"}：${co} ${fmt(Math.abs(r.n))} トークン（1 トークン ${r.price}・${buy ? "払った" : "もらった"} ${fmt(Math.abs(r.paid))}）${!buy && r.gain != null ? `　損益 ${r.gain >= 0 ? "＋" : "−"}${fmt(Math.abs(r.gain))}` : ""}`);
     if (r.ok && r.stock) { K = cleanK(r.stock); render(); } else if (r.wait) { await loadStock(); render(); }
     return; }
   if (d.creq) return ask(b, "bz.req", { key: d.creq, uid: d.ruid }, (r) => `${(STOCK_CO[r.key.slice(2)] || { name: r.key.slice(2) }).name} の 依頼に 納めた：${fmt(r.paid)} クレジット・好感度 ＋${r.aff}`);   // 会社の サンプルの 依頼（2026-11-27）
@@ -627,6 +673,11 @@ document.getElementById("term").addEventListener("click", async (e) => {
   if (d.clr != null) return ask(b, "clr.give", { i: +d.clr }, (r) => `届けた：${fmt(r.pay)} クレジット`);
   if (d.drn) return ask(b, "drn.buy", { id: d.drn, n: +d.n }, (r) => `買った：${MAT_NAME[r.id] || r.id} ${r.n} こ（${fmt(r.cost)} クレジット）${r.boxed ? `　倉庫が いっぱいで ${r.boxed} こは あずかり箱へ` : ""}`);
   if (d.bint !== undefined) return ask(b, "bank.int", {}, (r) => `利子 ${fmt(r.got)} クレジットを うけとった`);
+  // 借り入れ：預金／借り入れ の 切りかえ・返せる だけ・借りる・返す（2026-12-03）
+  if (d.bsub) { S.bsub = d.bsub; render(); return document.querySelector(`[data-bsub="${d.bsub}"]`)?.focus(); }
+  if (d.lall !== undefined) { S.ln = +d.lall; const i = document.getElementById("ln-n"); if (i) i.value = S.ln; return; }
+  if (d.lborrow !== undefined || d.lrepay !== undefined) { const n = Math.floor(+(document.getElementById("ln-n") || {}).value || 0), bor = d.lborrow !== undefined; S.ln = n || S.ln;
+    return ask(b, bor ? "bank.borrow" : "bank.repay", { n }, (r) => bor ? `借りた：${fmt(r.n)}（借金 ${fmt(r.loan.debt)}）` : r.clear ? `返した：${fmt(r.n)}（借金は なくなった）` : r.cured ? `返した：${fmt(r.n)}（滞りが 消えた・借金 ${fmt(r.loan.debt)}）` : `返した：${fmt(r.n)}（借金 ${fmt(r.loan.debt)}）`).then((r) => { if (r.ok) { S.ln = 0; render(); } }); }
   if (d.bput !== undefined || d.btake !== undefined) { const n = Math.floor(+(document.getElementById("bk-n") || {}).value || 0); S.bn = n || S.bn;
     return ask(b, d.bput !== undefined ? "bank.put" : "bank.take", { n }, (r) => `${d.bput !== undefined ? "預けた" : "引き出した"}：${fmt(n)}（預けて いる ${fmt(r.bal)}）`); }
   // 報告・納める：つながりは 次の タスクが 出る（終わりは ない）、きょうの タスクは あした 新しく なる
