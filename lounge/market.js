@@ -25,7 +25,7 @@ export class Market {
   }
   put(r) { return this.state.storage.put("r:" + r.rid, r); }
   // 人の 記録への 知らせを 送る 箱に 入れる（mid：知らせの 番号。Viewer は 同じ 番号を 2 回 受けない）
-  async tell(to, mid, msg) { await this.state.storage.put("o:" + mid, { to, mid, ...msg }); await this.wake(Date.now()); }
+  async tell(to, mid, msg) { await this.state.storage.put("o:" + mid, { to, mid, at: Date.now(), ...msg }); await this.wake(Date.now()); }   // at：入れた 時刻（確かめの 口で 何分 のこって いるかを 見る。2026-12-03。Viewer は 使わない）
   async wake(at) { const cur = await this.state.storage.getAlarm(); if (cur == null || at < cur) await this.state.storage.setAlarm(at); }
   view(r, now) { return { rid: r.rid, by: r.by, name: r.name, want: r.want, reward: r.reward, note: r.note, hidden: r.hidden, reports: r.reports.length, until: r.until, at: r.at, open: r.status === "open" && r.until > now }; }
 

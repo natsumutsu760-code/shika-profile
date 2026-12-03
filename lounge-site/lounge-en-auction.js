@@ -28,6 +28,7 @@ export const WORDS = {
   "売れ残った。どちらかを えらぶ（7 日 えらばないと 引き取り）": "It didn't sell. Pick one (buy-back after 7 days if you don't).", "入札が ある ので 取り下げられない": "Can't withdraw: it has bids",
   "取り下げる（品は もどらない）": "Withdraw (the item won't come back)", "取り下げる": "Withdraw",
   "即決で 落札した（品は すぐ とどく）": "Won at buyout (arriving shortly)", "入札した": "Bid placed", "買った（品は すぐ とどく）": "Bought (arriving shortly)", "出した": "Listed", "引き取った": "Bought back", "リサイクルした": "Recycled", "取り下げた": "Withdrawn",
+  "持てる 数を こえて あずかり箱へ（# こ・# 日で 消える）": "Over your limit, so it went to the holding box (# · gone in # days)",   // 2026-12-03
   "うまく いかなかった": "That didn't work", "# から 入れられる（#% 刻み）": "Bids start at # (#% steps)",
   // 門番の 返事
   "いまは 競り場に つながらない": "Can't reach the auction right now", "競り場が こたえませんでした。つぎに 開いた ときに 決まります（2 回 へる ことは ありません）": "The auction didn't answer. It settles next time you open it (you won't be charged twice).",
@@ -38,6 +39,7 @@ export const WORDS = {
   "その 出品は もう 終わった": "That listing has ended", "自分の 出品には 入れられない": "You can't bid on your own listing", "値段が かわった（もう 一度 見て）": "The price changed (check again)", "その 出品は ない": "No such listing",
   "入札が ある 出品は 取り下げられない": "Listings with bids can't be withdrawn", "準備中（競り・フリマは、公開まで もう 少し お待ちください）": "Coming soon (the auction and flea market open shortly)",
   "返事が とどかなかったので 取り消した": "Cancelled because no reply arrived", "知らない やること": "Unknown action",
+  "記録に つながらない": "Can't reach the record", "name か id を わたして": "Pass a name or an id",   // 確かめの 口（lounge-api.js の /api/check/au。2026-12-03）
   // 決まり（auction.js）
   "出せない 品": "Can't list that", "フリマに 出せるのは 装備だけ": "Only gear can go to the flea market", "アンビルの フリマは 武器だけ": "Anvil's flea market takes weapons only",
   "ピーコの フリマは 防具だけ": "Peeko's flea market takes armor only", "フリマに 出せるのは 自分で 作った 装備だけ（開発・合成）": "Only gear you made yourself (craft or fuse) can go to the flea market",

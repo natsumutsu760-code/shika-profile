@@ -60,9 +60,13 @@ function pickItem(rec, b) {
   return { why: "品を えらんで" };
 }
 
+// あずかり箱に ある 数（素材は こ数・装備は 1 つ 1 こ）
+const boxN = (rec) => ((rec.own && rec.own.box) || []).reduce((a, x) => a + (x.equip ? 1 : x.n || 0), 0);
 // 受けとる 品を 記録へ。won：ほかの 人から（買った 物の しるし b を つけ・作った しるし mk を はずす）
+// あずかり箱に 入った 数（素材は こ数・装備は 1 つ 1 こ）を 返す（持てる 数を こえた 分。記録に 出す。2026-12-03 鹿さんの カード）
 function putItems(rec, items, won, now) {
   const fl = (it) => (won ? { b: 1 } : it.b ? { b: 1 } : {});
+  const b0 = boxN(rec);
   for (const it of items || []) {
     if (!it || typeof it !== "object") continue;
     if (it.k === "mat") putMats(rec, [{ id: it.id, q: it.q || 0, n: it.n, ...fl(it) }], now);
@@ -70,18 +74,33 @@ function putItems(rec, items, won, now) {
     else if (it.k === "sphere") (rec.own.spheres ||= []).push({ uid: newUid(rec, "s"), op: it.op, star: it.star, ...(it.did ? { did: it.did } : {}), known: true });   // 持てる 数（100）を こえても 入れる（買った 物を 消さない）
     else if (it.k === "sample") ensureBz(rec).samples.push({ uid: newUid(rec, "x"), id: it.id, star: it.star, known: !!it.known });
   }
+  return Math.max(0, boxN(rec) - b0);
 }
 // Market の 送る 箱から（lounge-game.js の give から 呼ぶ）。g.auGet：落札・買った 品・g.auBack：もどる 品・g.au：知らせ
 export function giveAu(rec, g, now = Date.now()) {
-  if (g.auGet) putItems(rec, g.auGet, true, now);
-  if (g.auBack) putItems(rec, g.auBack, false, now);
+  let bx = (g.auGet ? putItems(rec, g.auGet, true, now) : 0) + (g.auBack ? putItems(rec, g.auBack, false, now) : 0);   // あずかり箱に 入った 数（記録の box。画面に「あずかり箱へ」と 出す）
+  if (Array.isArray(g.auMats)) { const b0 = boxN(rec); putMats(rec, g.auMats, now); bx += Math.max(0, boxN(rec) - b0); }   // リサイクルの 素材（自分の 品から。買った しるしは つけない）
   const n = g.au; if (!n || typeof n !== "object" || !isMode(n.mode)) return;
   const A = ensureAu(rec), M = AU_MODES[n.mode];
   if (n.k === "sold") {   // 自分の 出品が 売れた（タスク「競りで 自分の 出品が 落札される」「フリマで 武器が 売れる」など）
     bump(rec, { type: M.bid ? "auSold" : "fmSold", n: 1, ...(n.slot ? { slot: n.slot } : {}), star: n.star || 0 }, jstDay(now));
     if (n.cut > 0) sale(rec, M.co, n.cut);   // 売れた ときの 手数料は その 会社の 売り上げ（トークン）
   }
-  A.log = [{ k: n.k, mode: n.mode, lid: n.lid, at: now, ...(n.amt != null ? { amt: n.amt } : {}), ...(n.got != null ? { got: n.got } : {}), ...(n.item ? { item: n.item } : {}) }, ...(A.log || [])].slice(0, LOG_KEEP);
+  A.log = [{ k: n.k, mode: n.mode, lid: n.lid, at: now, ...(n.amt != null ? { amt: n.amt } : {}), ...(n.got != null ? { got: n.got } : {}), ...(n.item ? { item: n.item } : {}), ...(bx > 0 ? { box: bx } : {}) }, ...(A.log || [])].slice(0, LOG_KEEP);
+}
+// 確かめの 口（門番の /api/check/au。門番の 鍵が ある ときだけ。2026-12-03 鹿さんの カード）：その 人の 記録で、出品 lids の 品が
+// 受けた 知らせ（出品ごとに get・pay・end・r<n>。直近 200 こ だけ 覚えて いる。確かめ役の 指摘で :get 以外も）・記録・決まって いない 頼み・素材 ids の 倉庫の 数と あずかり箱（lids が から なら 記録 ぜんぶ・あずかり箱 ぜんぶ・記録に ある 品の 倉庫の 数）。読む だけ（書かない）
+export function auAudit(rec, lids, ids) {
+  const A = rec.au || {}, done = (rec.req && rec.req.done) || [], own = rec.own || {};
+  const want = new Set([...ids, ...(lids.length ? [] : (A.log || []).map((x) => x.item && (x.item.k === "equip" ? x.item.base : x.item.id)).filter(Boolean))]);   // 出品で しぼらない ときは 競りの 記録に ある 品の 倉庫の 数も（確かめ役の 指摘）
+  return {
+    got: done.reduce((o, m) => { const [h, l, k] = String(m).split(":"); if (h === "au" && l && (!lids.length || lids.includes(l))) (o[l] ||= []).push(k); return o; }, {}), doneN: done.length,   // 出品ごとに 受けた 知らせ（get 品・pay 代金・end 終わり・r<n> ぬかれた 入札）
+    log: lids.length ? (A.log || []).filter((x) => lids.includes(x.lid)) : A.log || [],   // 出品が 市場から 消えて いる（終わって 7 日 すぎ）と lids は から：記録を ぜんぶ（20 こ）
+    wait: (A.out || []).map((e) => ({ opid: e.opid, ...(e.amt ? { amt: e.amt } : {}) })),   // 返事が とどかず まだ 決まって いない 頼み（つぎに 開くと 決まる）
+    mats: (own.mats || []).filter((m) => want.has(m.id)).map((m) => ({ id: m.id, q: m.q || 0, n: m.n, ...(m.b ? { b: 1 } : {}) })),
+    box: (own.box || []).filter((x) => !lids.length || !want.size || want.has(x.equip ? x.equip.base : x.id)).map((x) => (x.equip ? { base: x.equip.base, star: x.equip.star, until: x.until } : { id: x.id, q: x.q || 0, n: x.n, ...(x.b ? { b: 1 } : {}), until: x.until })),
+    equipN: (own.equip || []).length, spheresN: (own.spheres || []).length, credits: rec.credits || 0,
+  };
 }
 
 // 頼みの 答え（r）を 記録に：ことわられたら もどす・入札が 低く すんだら 差を もどす・うまく いったら タスクと 売り上げ
@@ -189,7 +208,7 @@ const refundBid = (mk, L) => mk.tell(L.bid.by, `au:${L.lid}:r${L.bids}`, { give:
 async function finish(mk, L, how, now) {
   const info = { mode: L.mode, lid: L.lid, item: brief(L.item) };
   if (how === "take") { const got = takePrice(L.item); Object.assign(L, { status: "taken", got }); await mk.tell(L.by, `au:${L.lid}:end`, { give: { credits: got, au: { k: "take", ...info, got } } }); }
-  else if (how === "scrap") { const mats = halfScrap(L.item, Math.random); Object.assign(L, { status: "scrapped", got: mats.reduce((a, m) => a + m.n, 0) }); await mk.tell(L.by, `au:${L.lid}:end`, { give: { mats, au: { k: "scrap", ...info, got: L.got } } }); }
+  else if (how === "scrap") { const mats = halfScrap(L.item, Math.random); Object.assign(L, { status: "scrapped", got: mats.reduce((a, m) => a + m.n, 0) }); await mk.tell(L.by, `au:${L.lid}:end`, { give: { auMats: mats, au: { k: "scrap", ...info, got: L.got } } }); }   // auMats：giveAu が 倉庫へ（あずかり箱に 入った 数を 記録に。前は give の mats で 数えなかった。2026-12-03 確かめ役の 指摘）
   else { L.status = "back"; await mk.tell(L.by, `au:${L.lid}:end`, { give: { auBack: [L.item], au: { k: "back", ...info } } }); }
   L.end = now; await putL(mk, L);
 }
@@ -223,6 +242,19 @@ export async function auFetch(mk, url, b, now) {
       list: all.filter((L) => L.status === "open" && L.until > now).sort((a, c) => a.until - c.until).slice(0, 300).map((L) => pub(L, id)),
       mine: all.filter((L) => L.by === id).sort((a, c) => c.at - a.at).map((L) => pub(L, id)),
       bids: all.filter((L) => L.status === "open" && L.bid && L.bid.by === id).map((L) => pub(L, id)) });
+  }
+  // 確かめの 口（門番の /api/check/au から。門番が 鍵を 確かめて から 呼ぶ。2026-12-03 鹿さんの カード）：名前（ふくむ）か Twitch の id で
+  // 出品（終わって 7 日 までの 物）を さがし、送る 箱に のこって いる 知らせ（その 人たちあて）も 返す。読む だけ
+  if (path === "audit") {
+    const q = String(url.searchParams.get("name") || "").trim().toLowerCase(), qid = String(url.searchParams.get("id") || "");
+    const hit = (s) => !!q && String(s || "").toLowerCase().includes(q);
+    const who = (L) => (qid && (L.by === qid || L.buyer === qid || (L.bid && L.bid.by === qid))) || hit(L.name) || hit(L.buyerName) || (L.bid && hit(L.bid.name));
+    const list = Object.values(K.L).filter(who).sort((a, c) => (c.end || c.at) - (a.end || a.at)).slice(0, 20)
+      .map((L) => ({ lid: L.lid, mode: L.mode, item: L.item, status: L.status, by: L.by, name: L.name, at: L.at, until: L.until, ...(L.end ? { end: L.end } : {}),
+        ...(L.buyer ? { buyer: L.buyer, buyerName: L.buyerName, amt: L.amt } : {}), ...(L.bid ? { bid: L.bid } : {}) }));
+    const ids = new Set([qid, ...list.flatMap((L) => [L.by, L.buyer, L.bid && L.bid.by])].filter(Boolean));
+    const box = [...(await st.list({ prefix: "o:" })).values()], old = box.reduce((a, m) => (m.at && m.at < a ? m.at : a), now);
+    return res({ ok: true, now, list, outbox: { n: box.length, oldest: old < now ? old : null, mine: box.filter((m) => ids.has(m.to)).map((m) => ({ to: m.to, mid: m.mid, ...(m.at ? { at: m.at } : {}) })) } });
   }
   if (!id || typeof b.opid !== "string" || !b.opid.startsWith(id + ":")) return res({ ok: false, why: "こわれた 頼み" });
   const u = await user(st, id), old = u.ops.find((x) => x[0] === b.opid);

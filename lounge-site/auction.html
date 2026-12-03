@@ -32,7 +32,7 @@
   .head small { color:var(--dim); font-size:14px; } .head .back { margin-left:auto; font-size:14px; text-decoration:none; }
   .news { margin:8px 0 2px; display:grid; gap:2px; font-size:14px; }
   .news li { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; } .news li::before { content:"＞"; color:var(--dim); }
-  .news .k { color:var(--ok); } .news .k.ng { color:var(--warn); } .news .x { color:var(--dim); } .news b { font-weight:400; color:var(--cyan); }
+  .news .k { color:var(--ok); } .news .k.ng { color:var(--warn); } .news .x { color:var(--dim); } .news .x.ng { color:var(--warn); } .news b { font-weight:400; color:var(--cyan); }
   .tabs { display:flex; gap:0; border-bottom:1px solid var(--line); margin-top:10px; overflow-x:auto; }
   .tabs button { min-height:40px; padding:6px 16px; border:1px solid transparent; border-bottom:0; color:var(--dim); white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
   .tabs button[aria-selected="true"] { color:var(--amber); border-color:var(--line); background:var(--bg2); margin-bottom:-1px; text-shadow:var(--glow); }
@@ -181,12 +181,13 @@ function mineCard(L) {
 function newsHtml() {
   const log = ((S.v && S.v.log) || []).filter((x) => x.at > S.seen).slice(0, 3);
   const name = (x) => (x.item ? `<span class="nm">${esc(itemName(x.item))}</span>` : "");
+  const box = (x) => `<span class="x ng">持てる 数を こえて あずかり箱へ（${fmt(x.box)} こ・7 日で 消える）</span>`;   // 2026-12-03 鹿さんの カード「届いた 場所を 画面に 出す」（いままでは どこに 入っても「とどいた」だけ）。言い回しと 注意の 色は〔C〕
   const line = (x) => x.k === "sold" ? `<span class="k">売れた</span>${name(x)}<b>＋${fmt(x.amt - cutOf(MODE, x.amt))}</b>`
-    : x.k === "won" ? `<span class="k">落札</span>${name(x)}<span class="x">とどいた</span>`
+    : x.k === "won" ? `<span class="k">落札</span>${name(x)}${x.box ? box(x) : `<span class="x">とどいた</span>`}`
     : x.k === "outbid" ? `<span class="k ng">入札で ぬかれた</span>${name(x)}<span class="x">もどった</span><b>${fmt(x.amt)}</b>`
     : x.k === "take" ? `<span class="k">引き取り</span>${name(x)}<b>＋${fmt(x.got)}</b>`
-    : x.k === "scrap" ? `<span class="k">リサイクル</span>${name(x)}<span class="x">素材</span><b>${fmt(x.got)}</b>`
-    : `<span class="k">もどった</span>${name(x)}`;
+    : x.k === "scrap" ? `<span class="k">リサイクル</span>${name(x)}<span class="x">素材</span><b>${fmt(x.got)}</b>${x.box ? box(x) : ""}`
+    : `<span class="k">もどった</span>${name(x)}${x.box ? box(x) : ""}`;
   return log.map((x) => `<li>${line(x)}</li>`).join("");
 }
 function render() {

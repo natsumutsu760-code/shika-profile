@@ -45,7 +45,7 @@ import { movePlan, roomType } from "./lounge-move.js";   // 引越し（2026-11-
 import { layoutCells } from "./move.js";   // 部屋ごとの 間取りの 置ける マス（2026-11-27）
 import { bzStep, BZ_MEET, BZ_AREAS } from "./border.js";   // BZ_MEET：ばったりの 見回り（2026-11-16）
 import { stockAct, stockFlush, sale, refundSale } from "./lounge-stock.js";
-import { auAct, auSettle } from "./lounge-auction.js";   // 競り（ガラク）・フリマ（アンビル・ピーコ）：Market の 競り場へ   // 株（トークン）：売り買い・売り上げを 取引所（Market）へ
+import { auAct, auSettle, auAudit } from "./lounge-auction.js";   // 競り（ガラク）・フリマ（アンビル・ピーコ）：Market の 競り場へ   // 株（トークン）：売り買い・売り上げを 取引所（Market）へ
 import { resetOld, resetDue, RESET_GEN } from "./lounge-reset.js";
 import { prizeView, prizePlan } from "./lounge-prize.js";   // パチンコの 景品（シーズンラインナップ。鹿さんの 決め 2026-11-03）   // 大工事の あとの リセット（鹿さんの 決め 2026-11-03）
 
@@ -662,6 +662,8 @@ export class Viewer {
     try {
       if (url.pathname === "/init" && req.method === "POST") { const who = await req.json(); return res(this.mine(await this.run(() => this.init(who)), who.wallet)); }
       if (url.pathname === "/public") { const rec = await this.load(); return rec ? res(this.view(rec)) : res({ error: "none" }, 404); }
+      // 競りの 確かめの 口（門番の /api/check/au から。門番が 鍵を 確かめて から 呼ぶ。2026-12-03 鹿さんの カード）：品が 届いたか・どこに あるか。読む だけ（順番待ちを 通らない）
+      if (url.pathname === "/au-audit") { const rec = await this.load(), sp = (k) => String(url.searchParams.get(k) || "").split(",").filter(Boolean).slice(0, 20); return rec ? res({ ok: true, ...auAudit(rec, sp("lids"), sp("ids")) }) : res({ ok: false, none: true }); }
       // 闘技場から：いまの ペットの 戦う 形（読むだけ。順番待ちを 通らない ので、デュエルの 相手どうしで 待ちあわない）
       if (url.pathname === "/fighter") { const rec = await this.load(), f = rec && !locked(rec, this.env) && arenaFighter(rec); return f ? res({ ...f, rk: fxOf(rec, "rank") }) : res({ error: "none" }, 404); }   // rk：大会の 格付けの 点の 上乗せ（家具）
       if (url.pathname === "/tfighter") { const rec = await this.load(), f = rec && !locked(rec, this.env) && arenaTeam(rec); return f ? res(f) : res({ error: "none" }, 404); }   // 3 体の チーム（Lv50。2026-11-24）

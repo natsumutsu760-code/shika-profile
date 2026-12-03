@@ -58,12 +58,47 @@ async function nebApi(req, env, url) {
 const staff = (gate, id) => !!gate && (id === gate.owner || !!(gate.mods && gate.mods[id]));   // 配信者と モデレーター
 const market = (env) => env.MARKET.get(env.MARKET.idFromName("market"));
 
+// 競りの 確かめの 口（2026-12-03 鹿さんの カード「両方 作る」。競りで 落札した 品が 受け取れない 報告で、外から 見る 口が なかった）
+//   /api/check/au?name=<名前の 一部>（または &id=<Twitch の id>）。門番の 鍵（UPLOAD_KEY）で 読む（こちらの Claude が 中継の 鍵で 読む）。読む だけ
+//   市場で 出品（終わって 7 日 まで）と 送る 箱の のこりを さがし、関わった 人（5 人 まで）の 記録で 届いた 知らせ・素材と あずかり箱を 見る
+//   見る 順：さがした id の 人 → 名前が 当たった 人 → ほかの 買った・入札した 人 → ほかの 出品した 人（Twitch の id は 数字なので Map で 順を 守る。確かめ役の 指摘）。もれた 人は more に。見る 順は 返事の order（recs の キーは JSON で 数の 順に ならぶ）
+//   さがした id の 人は 出品で しぼらず 記録 20 こと あずかり箱 ぜんぶ・記録に ある 品の 倉庫の 数を 返す（出品が 消えた あと・べつの 出品が 残って いる ときも 古い 落札が 見える）
+//   名前は 出品に 残る 表示名（ログイン名では ない。大文字小文字を 問わず ふくむ）。出品が 消えた あと（7 日 すぎ）は id で さがす
+const ID_RE = /^\d{1,20}$/;
+async function checkAu(req, env, url) {
+  const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+  if (req.method !== "GET") return out({ error: "method" }, 405);
+  if (!(await obsKey(req, env))) return out({ error: "key" }, 401);
+  const name = String(url.searchParams.get("name") || "").trim().slice(0, 40), id = String(url.searchParams.get("id") || ""), qid = ID_RE.test(id) ? id : "";
+  if (!name && !qid) return out({ error: "name か id を わたして" }, 400);
+  const qs = new URLSearchParams({ ...(name ? { name } : {}), ...(qid ? { id: qid } : {}) });
+  let m; try { m = await (await market(env).fetch("https://market/au/audit?" + qs)).json(); } catch (e) { return out({ error: "market" }, 502); }
+  const q = name.toLowerCase(), hit = (s) => !!q && String(s || "").toLowerCase().includes(q);
+  const people = new Map(), add = (pid, rank, L) => {
+    const p = people.get(pid) || { rank, lids: new Set(), ids: new Set() }; p.rank = Math.min(p.rank, rank); people.set(pid, p);
+    if (L) { p.lids.add(L.lid); const k = L.item && (L.item.k === "equip" ? L.item.base : L.item.id); if (k) p.ids.add(k); }
+  };
+  if (qid) add(qid, 0, null);
+  for (const L of m.list || []) {
+    if (L.buyer) add(L.buyer, hit(L.buyerName) ? 1 : 2, L);
+    if (L.bid && L.bid.by) add(L.bid.by, hit(L.bid.name) ? 1 : 2, L);
+    if (L.by) add(L.by, hit(L.name) ? 1 : 3, L);   // 出品した 人（代金・もどった 品）
+  }
+  const order = [...people.entries()].sort((x, y) => x[1].rank - y[1].rank), recs = {};
+  for (const [pid, p] of order.slice(0, 5)) {
+    const s = new URLSearchParams({ ...(pid === qid ? {} : { lids: [...p.lids].join(",") }), ids: [...p.ids].join(",") });   // さがした id の 人は 出品で しぼらない（品の 種類だけ。倉庫の 数を 出す）
+    try { recs[pid] = await (await viewer(env, pid).fetch("https://viewer/au-audit?" + s)).json(); } catch (e) { recs[pid] = { ok: false, why: "記録に つながらない" }; }
+  }
+  return out({ ...m, order: order.slice(0, 5).map(([pid]) => pid), more: order.slice(5).map(([pid]) => pid), recs });
+}
+
 // h：{ enter, enterSoon, displayName } を worker.js から わたす
 export async function loungeApi(req, env, url, h) {
   if (url.pathname.startsWith("/api/support")) return supportApi(req, env, url, h);
   if (url.pathname.startsWith("/api/fxdesk/")) return fxdeskApi(req, env, url);   // FX の 窓口（Discord の 署名・門番の 鍵で 確かめる）
   if (url.pathname === "/api/progress") return progressApi(req, env, url);
   if (url.pathname === "/api/nebpet") return nebApi(req, env, url);   // ネビュラの 帯（OBS の 鍵）
+  if (url.pathname === "/api/check/au") return checkAu(req, env, url);   // 競りの 確かめの 口（門番の 鍵。2026-12-03）
   if (url.pathname === "/api/me" && req.method === "GET") {
     const e = await h.enter(req, env); if (e.res) return e.res;
     const stub = viewer(env, e.who.id);
