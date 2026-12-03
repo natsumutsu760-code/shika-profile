@@ -65,7 +65,7 @@ const CSS = `
 .bv .bubble .gb { display:inline-grid; place-items:center; min-width:26px; height:26px; margin-right:8px; padding:0 6px; border-radius:99px; background:#fff; color:var(--ink); font:400 15px/1 var(--pop); vertical-align:2px; }
 .bv .bubble .gb.auto { font:800 12px/1 var(--body); }
 .bv .num { z-index:24; transform:translateX(-50%); font:400 46px/1 var(--pop); color:#FFD60A; -webkit-text-stroke:3px var(--ink); paint-order:stroke fill; text-shadow:4px 4px 0 var(--ink); white-space:nowrap; }
-.bv .num.crit { font-size:62px; color:#FF6A3D; } .bv .num.heal { color:#7CFFB2; } .bv .num.miss { font-size:34px; color:#fff; }
+.bv .num.crit { font-size:62px; color:#FF6A3D; } .bv .num.heal { color:#7CFFB2; } .bv .num.thorn { color:#FF4D6D; } .bv .num.thorn small { display:inline; margin-left:4px; font-size:28px; -webkit-text-stroke:1px var(--ink); } .bv .num.miss { font-size:34px; color:#fff; }
 .bv .num small { display:block; font-size:22px; text-align:center; -webkit-text-stroke:2px var(--ink); }
 .bv .zzz { z-index:24; font:400 24px/1 var(--pop); color:#FFD60A; -webkit-text-stroke:2px var(--ink); paint-order:stroke fill; }
 .bv .center { z-index:25; transform:translate(-50%, -50%); text-align:center; white-space:nowrap; }
@@ -207,6 +207,10 @@ export function mountBattle(host, { A, B, seed }, o = {}) {
         });
         if (!hits.length) me.holder.position.y = 0.16 * Math.abs(Math.sin(seg(u, 0.3, 0.9) * Math.PI * 2));
         const a = u - impact(0), tags = e.tags || [];
+        // 棘で 返された ダメージ：攻めた 子の 頭の 上に 赤い 数字（2026-12-01 鹿さんの カード「文＋攻めた側に数字」→ 2 回目「頭の上・少し遅らせる」）。数字は 1 手の 合計で、会心と 同じ 形で 小さく「棘」と 添える。
+        //   〔C〕最後に 当たって から 0.3 秒 遅らせ（多段の 技でも はっきり 見える 時間を 残す。確かめ役の 指摘で 0.45 → 0.3）、攻めた 子が もどる 位置（HOME）の 頭の 上・技の 吹き出しより 上に 出す（近づく 攻撃で 当たった 数字と くっついて「2011」に 読めない）。その 1 手の 終わりまで
+        const ta = a - Math.max(0, hits.length - 1) * 0.24 - 0.3;
+        if (e.thorns && ta > 0 && u < sg.d) html += el("num thorn", `${e.thorns}<small>棘</small>`, px(HOME[e.who]), py(me.top) - 118 - ta * 14, `opacity:${Math.min(ease(ta / 0.12), 1 - seg(u, sg.d - 0.2, sg.d))}`);
         if (e.heal && a > 0 && a < 1.1) { html += el("num heal", `+${e.heal}`, px(HOME[e.who]) + 90 * dir, py(me.top * 0.45) - a * 50, `opacity:${1 - seg(a, 0.8, 1.1)}`); flash(me, Math.max(0, 0.6 - a), "#7CFFB2"); }
         const lab = (txt, cls, who, k = 0) => { if (a > 0 && a < 1.2) { const self = who === e.who, sx = self ? px(HOME[who]) + (who ? -1 : 1) * 130 : px(HOME[who]), sy = (self ? py(pets[who].top * 0.7) - a * 20 : py(pets[who].top) - 60 - a * 26) - k * 34; html += el(`lab ${cls}`, txt, sx, sy, `opacity:${1 - seg(a, 0.9, 1.2)}`); } };
         const foeTags = tags.filter((id) => EFFECTS[id] && !EFFECTS[id].buff && !e.self), selfTags = tags.filter((id) => EFFECTS[id]?.buff);

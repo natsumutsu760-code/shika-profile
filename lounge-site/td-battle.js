@@ -149,12 +149,12 @@ const nearestFoe = (S, U) => { const d = bfs(S.map, U.cell); return Object.value
 
 function newBattle(S, res, foe, ev) {
   const B = { id: S.nextB++, res: [res.uid], foe: [foe.uid] };
-  res.battle = foe.battle = B.id; S.battles.push(B); res.cnt = {}; foe.cnt = {};   // 戦いに 入ると カウントは 0 から
+  res.battle = foe.battle = B.id; S.battles.push(B); res.cnt = {}; foe.cnt = {}; res.once = {}; foe.once = {}; res.revived = foe.revived = false;   // 戦いに 入ると カウントと「1 戦に 1 回」は 0 から
   ev.push({ t: "start", b: B.id, res: res.uid, foe: foe.uid, ...(res.charge ? { charge: true } : {}) });
   modFight(S, res, ev);
   return B;
 }
-const joinB = (S, B, U, ev) => { const k = U.side === "foe" ? "foe" : "res"; if (B[k].length >= FIGHT.side) return false; B[k].push(U.uid); U.battle = B.id; U.cnt = {}; ev.push({ t: "join", b: B.id, uid: U.uid, ...(U.charge ? { charge: true } : {}) }); modFight(S, U, ev); return true; };
+const joinB = (S, B, U, ev) => { const k = U.side === "foe" ? "foe" : "res"; if (B[k].length >= FIGHT.side) return false; B[k].push(U.uid); U.battle = B.id; U.cnt = {}; U.once = {}; U.revived = false; ev.push({ t: "join", b: B.id, uid: U.uid, ...(U.charge ? { charge: true } : {}) }); modFight(S, U, ev); return true; };
 
 // 1 手：battle-sim を 1 ターンだけ 回して 持ちこす
 function round(S, B, ev) {
@@ -165,11 +165,12 @@ function round(S, B, ev) {
     if (U.side === "foe" && U.slow > 0) fx.fatigue = { turns: U.slow, fresh: false };
     let stats = U.block ? { ...U.c.stats, def: Math.round((U.c.stats.def || 0) * FIGHT.blockDef) } : U.c.stats;
     if (U.side === "foe" && spAt(S, U.cell) === "wire") stats = { ...stats, agi: Math.round((stats.agi || 0) * SP_FX.wireAgi) };   // 有刺鉄線の 塀：その 階に いる 敵の すばやさ −20%
-    return { ...U.c, stats, startHp: U.hp ?? undefined, startMp: U.mp ?? undefined, startFx: fx, startCnt: U.cnt || {}, cont: !U.fresh };   // startCnt：カウントは 同じ 戦いの あいだ 持ちこす（1 戦ごとに 0 から。2026-11-27 鹿さんの カード「直して 札も 足す」）
+    return { ...U.c, stats, startHp: U.hp ?? undefined, startMp: U.mp ?? undefined, startFx: fx, startCnt: U.cnt || {}, startOnce: U.once || {}, startRevived: !!U.revived, cont: !U.fresh };   // startCnt：カウントは 同じ 戦いの あいだ 持ちこす（1 戦ごとに 0 から。2026-11-27 鹿さんの カード「直して 札も 足す」）
   };
+  //   startOnce・startRevived：「1 戦に 1 回」の 技（onceUsed）と「あきらめない」（revived）も 同じ 戦いの あいだ 持ちこす（前は 1 手ごとに もどり、ドロウジーの「ねた。おきた。」を 毎手 かけられた。2026-12-01 鹿さんの カード「直す」）
   const evs = simulateTeams(R.map(cfg), F.map(cfg), (S.seed * 7919 + S.turn * 131 + B.id) >>> 0, { until: 1, pve: true, keepPerm: true, turn0: (B.n = (B.n || 0) + 1) });   // 〔2026-11-23〕戦いごとに ターンを 数える（前は 毎回 1 ターン目 あつかいで、1 ターン目の 構えなどを くり返して 何ラウンドも 攻撃しなかった・N ターンごとの 技が 出なかった）
   const st = evs[0], end = evs[evs.length - 1], all = [...R, ...F];
-  all.forEach((U, i) => { U.hp = end.final[i].hp; U.mp = end.final[i].mp; U.fx = end.carry[i] || {}; U.cnt = end.final[i].cnt || {}; U.maxHp = st.fighters[i].maxHp; U.fresh = false; U.charge = false; });
+  all.forEach((U, i) => { U.hp = end.final[i].hp; U.mp = end.final[i].mp; U.fx = end.carry[i] || {}; U.cnt = end.final[i].cnt || {}; U.once = (end.keep && end.keep[i].once) || {}; U.revived = !!(end.keep && end.keep[i].revived); U.maxHp = st.fighters[i].maxHp; U.fresh = false; U.charge = false; });
   ev.push({ t: "round", b: B.id, acts: evs.filter((e) => e.type === "act"), fighters: st.fighters, now: end.final, res: [...B.res], foe: [...B.foe] });
 }
 

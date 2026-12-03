@@ -67,6 +67,7 @@ const CSS = `
 #fight .fx-num.crit::before { content:"会心"; display:block; font-size:13px; letter-spacing:.3em; text-align:center; color:#FFB547; }
 #fight .fx-num.mate { color:#FF8A8F; }
 #fight .fx-num.heal { color:#7CF0B0; }
+#fight .fx-num.thorn { color:#FF4D6D; } #fight .fx-num.thorn::after { content:"棘"; font-size:14px; margin-left:3px; }   /* 棘で 返された ダメージ（2026-12-01） */
 #fight .fx-num.miss { font-size:18px; color:#9C9BA4; letter-spacing:.2em; }
 #fight .fx-num.tag { font-size:13px; padding:3px 9px; border-radius:6px; background:#000a; border:1px solid currentColor; letter-spacing:.1em; animation-duration:1.1s; }
 #fight .fx-num.tag.buff { color:#7FD8FF; } #fight .fx-num.tag.debuff { color:#C9A2FF; }
@@ -151,11 +152,21 @@ export function playTurnFx(root, evs, o) {
         }
         await wait(170, st);
       }
+      // 棘で 返された ダメージ：攻めた 子の 頭の 上に 赤い 数字（2026-12-01 鹿さんの カード「文＋攻めた側に数字」→「頭の上・少し遅らせる」「両方に数字を足す」）。数字は 1 手の 合計。
+      //   〔C〕当たりの 演出の あと 0.25 秒 遅らせ、攻めた 子の 絵の 上の はしに 出す。攻めた 子の HP の 棒も 減らす（前は 文だけで 棒が 減らなかった）
+      let syncMe = false;   // 棘で その 手の あとの 本当の HP に 合わせた（回復も もう 入って いる）
+      if (e.thorns > 0 && o.hp[me] != null) {
+        await wait(250, st);
+        const c = center(me), el = elOf(me), im = el && (el.querySelector("img") || el), top = im ? im.getBoundingClientRect().top - R.top + 8 : c.y - 40;
+        add("fx-num thorn", c.x, top, String(e.thorns));
+        const was = o.hp[me], real = e.after && e.after[me] && e.after[me].hp; syncMe = typeof real === "number"; o.hp[me] = Math.max(0, syncMe ? real : o.hp[me] - e.thorns); bar(me);   // その 手の あとの 本当の HP（吸収・回復も 入る）に 合わせる（確かめ役の 指摘）
+        if (was > 0 && o.hp[me] <= 0 && !side) { pulse(elOf(me), "fx-ko", 4000); fx("spawn/shatter-death", c); }
+      }
       if (e.heal) {
         const to = t != null && (t < o.n) === side ? t : me, c = center(to);
         if (!(await fx("holy/heal", c))) for (let k = 0; k < 4; k++) add("fx-dot", c.x - 24 + k * 16, c.y + 10, null, `animation-delay:${k * 70}ms`);
         add("fx-num heal", c.x, c.y - 4, `+${e.heal}`); pulse(elOf(to), "fx-heal", 500);
-        o.hp[to] = Math.min(o.maxHp[to], o.hp[to] + e.heal); bar(to);
+        if (!(syncMe && to === me)) o.hp[to] = Math.min(o.maxHp[to], o.hp[to] + e.heal); bar(to);   // 棘で 本当の HP に 合わせた 子には 回復を 2 回 足さない（確かめ役の 指摘）
       }
       const tags = (e.tags || []).filter((x) => EFFECTS[x]);
       tags.forEach((x, k) => { const buff = EFFECTS[x].buff, to = buff ? (t != null && (t < o.n) === side ? t : me) : t ?? me, c = center(to); add(`fx-num tag ${buff ? "buff" : "debuff"}`, c.x, c.y - 30 - k * 22, EFFECTS[x].label); if (k < 2) fx(statusFx(x), c); });

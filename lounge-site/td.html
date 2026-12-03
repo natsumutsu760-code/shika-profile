@@ -272,6 +272,7 @@
   .fighter.l.act { transform:translateX(min(30px, 12cqw)); z-index:2; } .fighter.r.act { transform:translateX(max(-30px, -12cqw)); z-index:2; }
   .fighter.out img { filter:grayscale(1) brightness(.55); opacity:.5; }
   .dmg { position:absolute; z-index:5; left:50%; top:0; transform:translate(-50%, 0); font:600 28px/1 var(--num); color:#FFE066; text-shadow:0 2px 0 #000; pointer-events:none; animation:dmgup 1s ease forwards; }
+  .dmg.thorn { color:#FF4D6D; } .dmg.thorn::after { content:"棘"; font-size:.5em; margin-left:2px; }   /* 棘で 返された ダメージ（2026-12-01） */
   @keyframes dmgup { from { opacity:1; transform:translate(-50%, 0); } to { opacity:0; transform:translate(-50%, -44px); } }
   .bt .bf { display:flex; align-items:center; gap:12px; padding:12px 14px; background:rgba(255,255,255,.97); color:var(--ink); }
   .bt .bf p { flex:1; min-width:0; margin:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 6px; font:700 14px/1.4 var(--jp); }
@@ -1003,7 +1004,7 @@ function roundView(e, tg) {   // td-battle の 1 手 → 戦いの 画面（い�
   };
   const res = e.res.map((u, k) => uv(u, k, "r")), foes = e.foe.map((u, k) => uv(u, nR + k, "f"));
   const key = (k) => (k < nR ? "r" + k : "f" + (k - nR)), steps = [];
-  for (const a of e.acts) { const dmg = (a.hits || []).reduce((t, h) => t + (h.dmg || 0), 0); if (!dmg) continue; const tgt = a.tgt != null ? a.tgt : a.who < nR ? nR : 0; steps.push([key(a.who), key(tgt), a.name || "こうげき", dmg]); }
+  for (const a of e.acts) { const dmg = (a.hits || []).reduce((t, h) => t + (h.dmg || 0), 0); if (!dmg && !a.thorns) continue; const tgt = a.tgt != null ? a.tgt : a.who < nR ? nR : 0; steps.push([key(a.who), key(tgt), a.name || "こうげき", dmg, a.thorns || 0, a.thorns && a.after && a.after[a.who] ? a.after[a.who].hp : null]); }   // 5 つ目：棘で 返された ダメージ・6 つ目：その 手の あとの 攻めた 子の HP（回復も 入った 本当の 値。2026-12-01）
   const fo = LD.st.units[e.foe[0]], p = cpos(fo && fo.cell);
   return { f: p ? p.f : 0, place: e.res.includes("pet") ? "プライベートラウンジ" : null, res, foes, steps };
 }
@@ -1917,16 +1918,21 @@ function openBattle() {
 const unit = (B, k) => (k[0] === "r" ? B.res : B.foes)[+k.slice(1)];
 function playStep(instant) {
   const B = BQ[BI]; if (btStep >= B.steps.length) { if (!B.fxDone) { B.fxDone = true; setFx(B, true); } return; }
-  const [a, tg, sk, dmg] = B.steps[btStep++], A = unit(B, a), T = unit(B, tg), aEl = $("ft-" + a), tEl = $("ft-" + tg);
+  const [a, tg, sk, dmg, th, ahp] = B.steps[btStep++], A = unit(B, a), T = unit(B, tg), aEl = $("ft-" + a), tEl = $("ft-" + tg);
   T.hp = Math.max(0, T.hp - dmg);
   if (!instant) { aEl.classList.add("act"); setTimeout(() => aEl.classList.remove("act"), 420); }
   tEl.querySelector(".hp i").style.width = Math.round((T.hp / T.max) * 100) + "%";
-  if (!instant) { const d = document.createElement("span"); d.className = "dmg"; d.textContent = dmg; tEl.appendChild(d); setTimeout(() => d.remove(), 1000); }
+  if (!instant && dmg > 0) { const d = document.createElement("span"); d.className = "dmg"; d.textContent = dmg; tEl.appendChild(d); setTimeout(() => d.remove(), 1000); }   // 当たりが 0 で 棘だけの 手は 数字を 出さない
   const down = T.hp === 0, tag = a === "r0" && A.tg.includes("チャージ") && btStep === 1;
   const dw = T.pet ? "倒れた" : tg[0] === "r" ? "力つきた" : "たおした";
   if (down) { tEl.classList.add("out"); tEl.querySelector(".tg").innerHTML = `<em>${dw}</em>`; }
   if (tag) { aEl.querySelector(".tg em.ch")?.remove(); }
-  $("btlog").innerHTML = `<b>${A.name}</b><span>${sk}${tag ? "（チャージ）" : ""}</span><span>→</span><b>${T.name}</b><em>${dmg}</em>${down ? `<span>${dw}</span>` : ""}`;
+  // 棘で 返された ダメージ：攻めた 子の 札の 上に 赤い 数字（2026-12-01 鹿さんの カード「文＋攻めた側に数字」→「頭の上・少し遅らせる」「両方に数字を足す」）。数字は 1 手の 合計。
+  //   〔C〕当たった 数字から 0.45 秒 遅らせる。攻めた 子の HP の 棒も 減らす（前は 減らず、次の 戦いで 急に 減って 見えた）
+  if (th > 0) { A.hp = ahp != null ? Math.max(0, ahp) : Math.max(0, A.hp - th); aEl.querySelector(".hp i").style.width = Math.round((A.hp / A.max) * 100) + "%";   // 画面の HP は 回復を 数えないので、その 手の あとの 本当の 値に 合わせる（確かめ役の 指摘）
+    if (!instant) setTimeout(() => { const d = document.createElement("span"); d.className = "dmg thorn"; d.textContent = th; aEl.appendChild(d); setTimeout(() => d.remove(), 1000); }, 450);
+    if (A.hp === 0 && !aEl.classList.contains("out")) { aEl.classList.add("out"); aEl.querySelector(".tg").innerHTML = `<em>${A.pet ? "倒れた" : a[0] === "r" ? "力つきた" : "たおした"}</em>`; } }
+  $("btlog").innerHTML = `<b>${A.name}</b><span>${sk}${tag ? "（チャージ）" : ""}</span><span>→</span><b>${T.name}</b><em>${dmg}</em>${down ? `<span>${dw}</span>` : ""}${th > 0 ? `<span>棘</span><em class="th">${th}</em>` : ""}`;
 
   if (btStep >= B.steps.length) { B.fxDone = true; setFx(B, true); }   // この 手の 終わりの バフ・デバフと カウント
   if (!instant && btStep < B.steps.length) btTimer = setTimeout(() => playStep(), 1100);

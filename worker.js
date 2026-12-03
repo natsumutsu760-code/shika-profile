@@ -12,6 +12,7 @@ import { inviteApi, inviteFetch, inviteSeen } from "./lounge/lounge-invite.js";
 import { lgFetch, lgFromObs } from "./lounge/lounge-ledger.js";
 export { Viewer } from "./lounge/viewer.js";
 export { Market } from "./lounge/market.js";
+import { mcpFetch } from "./lounge/lounge-mcp.js";   // スキルの 窓口（Skills over MCP。2026-12-03）
 const HTML_URL = "https://raw.githubusercontent.com/natsumutsu760-code/shika-profile/main/index.html";
 const MAX_UPLOAD = 20 * 1024 * 1024;
 const HERE_MS = 3 * 60 * 1000; // 最後の知らせからこの時間はラウンジにいることにする
@@ -455,6 +456,8 @@ export default {
 async function route(req, env) {
   {
     const url = new URL(req.url);
+    // スキルの 窓口（Skills over MCP。/mcp/<秘密>。2026-12-03 鹿さんの カード「A 門番に 足す」「秘密の URL」）。秘密が ちがえば 404
+    if (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) return mcpFetch(req, url);
     // 控えの data を読む（上げる口と同じ鍵がいる）。?k=data-bak-… で 1 つ。なしなら控えの一覧と、いまの data
     if (url.pathname === "/api/data-backup" && req.method === "GET") {
       if (!env.UPLOAD_KEY || !(await sameKey(bearer(req), env.UPLOAD_KEY))) return json({ error: "key" }, 401);

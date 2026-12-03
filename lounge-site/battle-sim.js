@@ -88,7 +88,7 @@ export function makeFighter(c, side) {
   const maxHp = Math.round(s.hp * (P.hpMul || 1));
   // startHp・startMp・startFx：ダンジョンで続けて戦うとき、前の戦いの残りから始める
   return { c, name: c.name, P, base, maxHp, hp: Math.min(maxHp, c.startHp ?? maxHp), maxMp: s.mp, mp: Math.min(s.mp, c.startMp ?? s.mp), power: powerOf(c.stats) + bonus,
-    side, fx: structuredClone(c.startFx || {}), boss: !!c.boss, pool: c.pool ?? null, poolHurt: 0, poolHeal: 0, slow: false, pinned: 0, pinning: 0, pinPct: 0, revived: false, hitLast: false, lastKind: null, dot: 0, cnt: { ...(c.startCnt || {}) }, onceUsed: {}, actedTurn: 0 };   // cnt：カウント（1 戦ごとに 0 から。鹿さんの 決め、2026-10-31）
+    side, fx: structuredClone(c.startFx || {}), boss: !!c.boss, pool: c.pool ?? null, poolHurt: 0, poolHeal: 0, slow: false, pinned: 0, pinning: 0, pinPct: 0, revived: !!c.startRevived, hitLast: false, lastKind: null, dot: 0, cnt: { ...(c.startCnt || {}) }, onceUsed: { ...(c.startOnce || {}) }, actedTurn: 0 };   // startOnce・startRevived：集合住宅の 防衛（1 手ずつ 作り直す）で「1 戦に 1 回」を 持ちこす（2026-12-01 鹿さんの カード「直す」）   // cnt：カウント（1 戦ごとに 0 から。鹿さんの 決め、2026-10-31）
 }
 
 // ---------- 状態 ----------
@@ -604,7 +604,7 @@ export function simulateTeams(SA, SB, seed, opts = {}) {
     // しびれ上手（paraCounterCut）：麻痺している相手のカウンターと棘は弱い
     if (foe.hp > 0 && foe.P.counterPct && rest > 0 && me.hp > 0) { const back = Math.round(rest * foe.P.counterPct / 100); if (back > 0) { hurt(me, back, e.notes); e.back = (e.back || 0) + back; } }   // 反撃（栄養）
     counterBack(Math.round((preDef + adds) * graze));
-    if (foe.hp > 0 && foe.fx.thorns) { const t = Math.round(soften((st(foe, foe.P.ironThorns ? "def" : "atk") * foe.fx.thorns.amt / 100 + st(foe, "def") * (foe.P.thornsDef || 0)) * (foe.P.thornsMul || 1), st(me, "def")) * (foe.fx.paralysis && me.P.paraCounterCut ? 1 - me.P.paraCounterCut : 1) * charge2(foe)); hurt(me, t, e.notes); e.thorns = (e.thorns || 0) + t; halve(foe, "thorns"); }
+    if (foe.hp > 0 && foe.fx.thorns) { const t = Math.round(soften((st(foe, foe.P.ironThorns ? "def" : "atk") * foe.fx.thorns.amt / 100 + st(foe, "def") * (foe.P.thornsDef || 0)) * (foe.P.thornsMul || 1), st(me, "def")) * (foe.fx.paralysis && me.P.paraCounterCut ? 1 - me.P.paraCounterCut : 1) * charge2(foe)); hurt(me, t, e.notes); e.thorns = (e.thorns || 0) + t; if (t > 0) { const k = e.notes.findIndex((n) => n.startsWith(`${foe.name} の 棘！ `)), m = k >= 0 && /(\d+) 返した$/.exec(e.notes[k]), x = `${foe.name} の 棘！ ${(m ? +m[1] : 0) + t} 返した`; if (k >= 0) e.notes[k] = x; else e.notes.push(x); } halve(foe, "thorns"); }   // 棘の 文（2026-12-01 鹿さんの カード「文＋攻めた側に数字」）。〔C〕形は カウンターに そろえ、何回 当てても 1 手に 1 行（相手ごとの 合計）
     if (x.toShield && x.drain && me.hp > 0) addFx(me, "shield", { amt: Math.max(1, Math.round(d * x.drain)) }, e.notes, me);   // 利息：吸った 分を シールドに
     else if ((me.P.drain || x.drain) && me.hp > 0) { const a = heal(me, d * ((me.P.drain || 0) / 100 + (x.drain || 0)), e.notes); if (a > 0) e.drain = (e.drain || 0) + a; }
     if (crit) e.critHit = true;
@@ -927,6 +927,6 @@ export function simulateTeams(SA, SB, seed, opts = {}) {
   const upset = winner === weak && gap >= 1.2, reward = !upset ? 3 : gap >= 1.5 ? 9 : 6;
   // 持ちこし（ダンジョン）：その場の構え（防御・カウンター）と、パッシブ・装備の「戦いのはじめに」の効果は解ける
   const carry = F.map((f) => Object.fromEntries(Object.entries(f.fx).filter(([id, x]) => !EFFECTS[id].stance && (opts.keepPerm || !x.perm)).map(([id, x]) => [id, { ...x, fresh: false }])));   // keepPerm：はじめに かかった 状態も 持ちこす（集合住宅の 続く 戦い）
-  ev.push({ type: "end", winner, upset, reward, ko: !alive(1 - winner).length, timeout: !ko, turns: lastTurn, overtime: lastTurn > MAX_TURN, carry, final: snap(), ...(used.cure || used.revive ? { used } : {}), ...(Object.keys(itemsUsed).length ? { items: itemsUsed } : {}) });
+  ev.push({ type: "end", winner, upset, reward, ko: !alive(1 - winner).length, timeout: !ko, turns: lastTurn, overtime: lastTurn > MAX_TURN, carry, final: snap(), ...(F.some((f) => f.revived || Object.keys(f.onceUsed).length) ? { keep: F.map((f) => ({ once: { ...f.onceUsed }, revived: f.revived })) } : {}), ...(used.cure || used.revive ? { used } : {}), ...(Object.keys(itemsUsed).length ? { items: itemsUsed } : {}) });
   return ev;
 }
