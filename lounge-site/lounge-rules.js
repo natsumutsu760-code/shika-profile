@@ -68,10 +68,22 @@ export function fits(items, it, skip, n = N, extra = null) {
 }
 // 部屋の 置き方 ぜんぶを たしかめる（門番が 受けとった とき）。own は 持って いる 数。だめなら 理由（文字）を 返す
 export function checkRoom(items, own, n = N, extra = null) { const r = cleanRoom(items, own, n, extra); return typeof r === "string" ? r : ""; }
+// 1 つの 部屋に 置ける 家具の 数の 上限：床と しく 物の 2 層 × 置ける マス（床の 外の 間取りも）＋ 奥と 左の かべ × はば。これより 多いと かならず かさなる
+// （2026-12-17 まえは どの 部屋も 200 こ で、18×18 の VIP ラウンジなどで 201 こ目から「置き方の 形が ちがう」と 断って いた。はじめの 6×6 の 部屋は 今までどおり 200 こ）
+export const roomCap = (n = N, extra = null) => { const k = Number(n) || 0; return Math.max(200, 2 * (k * k + (extra ? extra.size : 0)) + 2 * k); };
+// it が ふさぐ 所の 名前（"floor:x,z"・"rug:x,z"・"back:i"・"left:i"）。置けない 所なら null。fits と 同じ 決まり
+const takesOf = (it, n, extra) => {
+  const f = F(it.id);
+  if (f.place === "wall") return it.i < 0 || it.i + f.size > n ? null : slotsOf(it).map((k) => it.wall + ":" + k);
+  const cells = cellsOf(it), lv = cells.map(([x, z]) => cellLevel(x, z, n, extra));
+  if (lv.some((y) => y === null || y !== lv[0]) || cells.some(([x, z]) => x === HATCH.x && z === HATCH.z)) return null;
+  return cells.map(([x, z]) => f.place + ":" + x + "," + z);
+};
 // たしかめて、しまって よい 形（床か 壁かは 家具の しゅるいで 決める。送られた ほかの 値は すてる）を 返す。だめなら 理由（文字）
+// かさなりは ふさがった 所の 帳面（taken）で 1 回 なめるだけで 見る（家具が 何百 こ ある 広い 部屋でも 門番の 時間が のびない）
 export function cleanRoom(items, own, n = N, extra = null) {
-  if (!Array.isArray(items) || items.length > 200) return "置き方の 形が ちがう";
-  const used = {}, ok = [];
+  if (!Array.isArray(items) || items.length > roomCap(n, extra)) return "置き方の 形が ちがう";
+  const used = {}, ok = [], taken = new Set();
   for (const raw of items) {
     const f = raw && F(raw.id); if (!f) return "知らない 家具";
     const it = f.place === "wall"
@@ -80,11 +92,13 @@ export function cleanRoom(items, own, n = N, extra = null) {
     const ints = f.place === "wall" ? [it.i] : [it.x, it.z, it.rot];
     if (ints.some((v) => !Number.isInteger(v)) || (f.place === "wall" ? !["back", "left"].includes(it.wall) : it.rot < 0 || it.rot > 3)) return "置き方の 形が ちがう";
     used[f.id] = (used[f.id] || 0) + 1; if (used[f.id] > (own[f.id] || 0)) return `${f.name}を 持って いる 数より 多い`;
-    if (!fits(ok, it, -1, n, extra)) return `${f.name}が ほかの 物と かさなる`;
-    ok.push({ ...it, uid: ok.length + 1 });
+    const keys = takesOf(it, n, extra);
+    if (!keys || keys.some((k) => taken.has(k))) return `${f.name}が ほかの 物と かさなる`;
+    for (const k of keys) taken.add(k);
+    ok.push(it);
   }
   for (const f of FURN) if (f.keep && (own[f.id] || 0) > 0 && !used[f.id]) return `${f.name}は しまえない`;
-  return ok.map(({ uid, ...it }) => it);
+  return ok;
 }
 
 // ---------- お店（鹿さんの決め：日替わりの 棚・カタログ・インテリアガチャ）----------
